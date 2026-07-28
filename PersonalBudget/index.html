@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Personal budget</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --paper:#F5F4EE;
+    --ink:#1C2420;
+    --ink-soft:#5B6660;
+    --rule:#D8D5C8;
+    --rule-strong:#B9B5A4;
+    --forest:#1D6E56;
+    --forest-deep:#0F4A38;
+    --rust:#B0512E;
+    --rust-soft:#F1DDD3;
+    --gold:#96731E;
+    --gold-soft:#F1E6CB;
+    --card:#FFFFFE;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter', sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1040px; margin:0 auto; padding:2.4rem 1.5rem 5rem;}
+
+  .toolbar{
+    display:flex; justify-content:space-between; align-items:center; gap:1rem;
+    margin-bottom:1.4rem; flex-wrap:wrap;
+  }
+  .month-controls{display:flex; align-items:center; gap:0.6rem;}
+  select#monthSelect{
+    font-family:'JetBrains Mono', monospace; font-size:0.8rem; padding:0.45rem 0.7rem;
+    border:1px solid var(--rule-strong); background:var(--card); color:var(--ink); border-radius:3px;
+  }
+  .btn{
+    font-family:'Inter'; font-size:0.78rem; font-weight:500; padding:0.45rem 0.9rem;
+    border:1px solid var(--rule-strong); background:var(--card); color:var(--ink);
+    border-radius:3px; cursor:pointer;
+  }
+  .btn:hover{border-color:var(--ink);}
+  .btn.primary{background:var(--forest-deep); border-color:var(--forest-deep); color:#fff;}
+  .btn.primary:hover{background:var(--forest);}
+  .save-status{font-family:'JetBrains Mono', monospace; font-size:0.68rem; color:var(--ink-soft);}
+  #fileInput{display:none;}
+
+  header{
+    display:flex; justify-content:space-between; align-items:flex-end;
+    border-bottom:2px solid var(--ink); padding-bottom:1.2rem; margin-bottom:2.5rem;
+    flex-wrap:wrap; gap:1rem;
+  }
+  h1{
+    font-family:'Fraunces', serif; font-weight:500; font-size:clamp(2rem,4vw,2.8rem);
+    margin:0; letter-spacing:-0.01em;
+  }
+  .subtitle{font-size:0.85rem; color:var(--ink-soft); margin-top:0.4rem; letter-spacing:0.02em;}
+  .ledger-no{
+    font-family:'JetBrains Mono', monospace; font-size:0.75rem; color:var(--ink-soft);
+    text-align:right; line-height:1.6;
+  }
+  .stats{
+    display:grid; grid-template-columns:repeat(auto-fit, minmax(150px,1fr));
+    gap:1px; background:var(--rule-strong); border:1px solid var(--rule-strong);
+    margin-bottom:3rem;
+  }
+  .stat{background:var(--card); padding:1.3rem 1.2rem;}
+  .stat .label{font-size:0.7rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--ink-soft); margin-bottom:0.5rem;}
+  .stat .value{font-family:'JetBrains Mono', monospace; font-size:1.5rem; font-weight:500;}
+  .stat.income .value{color:var(--forest-deep);}
+  .stat.expense .value{color:var(--rust);}
+  .stat.balance .value{color:var(--ink);}
+
+  .grid-tables{
+    display:grid; grid-template-columns:1fr 1fr 1fr; gap:1.5rem; margin-bottom:3rem;
+  }
+  @media (max-width:800px){ .grid-tables{grid-template-columns:1fr;} }
+
+  .panel{background:var(--card); border:1px solid var(--rule-strong);}
+  .panel-head{
+    padding:0.9rem 1.1rem; border-bottom:1px solid var(--rule-strong);
+    display:flex; justify-content:space-between; align-items:center;
+  }
+  .panel-head h2{font-family:'Fraunces', serif; font-size:1.05rem; font-weight:500; margin:0;}
+  .panel-head .tag{font-family:'JetBrains Mono', monospace; font-size:0.7rem; color:var(--ink-soft);}
+  .rows{padding:0.4rem 0;}
+  .row{
+    display:grid; grid-template-columns:1fr auto auto auto; gap:0.5rem; align-items:center;
+    padding:0.55rem 1.1rem; border-bottom:1px dashed var(--rule);
+  }
+  .row:last-child{border-bottom:none;}
+  .row input[type=text]{
+    border:none; background:transparent; font-family:'Inter'; font-size:0.85rem;
+    color:var(--ink); width:100%; padding:2px 0;
+  }
+  .row input[type=date]{
+    border:none; background:transparent; font-family:'JetBrains Mono', monospace;
+    font-size:0.7rem; color:var(--ink-soft); width:104px; padding:2px 0;
+  }
+  .row .amt-wrap{display:flex; align-items:center; gap:2px;}
+  .row input[type=number]{
+    border:none; background:transparent; font-family:'JetBrains Mono', monospace;
+    font-size:0.85rem; text-align:right; width:60px; color:var(--ink); padding:2px 0;
+  }
+  .row input:focus{outline:1px solid var(--forest); outline-offset:2px;}
+  .currency{font-family:'JetBrains Mono', monospace; font-size:0.85rem; color:var(--ink-soft);}
+  .row .del{
+    border:none; background:none; color:var(--ink-soft); cursor:pointer; font-size:0.9rem;
+    padding:0 2px; line-height:1;
+  }
+  .row .del:hover{color:var(--rust);}
+  .add-row{
+    padding:0.6rem 1.1rem; font-family:'JetBrains Mono', monospace; font-size:0.75rem;
+    color:var(--forest-deep); cursor:pointer; border:none; background:none; text-align:left; width:100%;
+  }
+  .add-row:hover{text-decoration:underline;}
+
+  .chart-panel{background:var(--card); border:1px solid var(--rule-strong); padding:1.4rem 1.4rem 1.8rem; margin-bottom:3rem;}
+  .chart-panel h2{font-family:'Fraunces', serif; font-size:1.15rem; font-weight:500; margin:0 0 0.3rem;}
+  .chart-panel .note{font-size:0.78rem; color:var(--ink-soft); margin-bottom:1.2rem;}
+  .chart-row{display:grid; grid-template-columns:2fr 1fr; gap:2rem; align-items:center;}
+  @media (max-width:750px){ .chart-row{grid-template-columns:1fr;} }
+  canvas{max-height:280px;}
+
+  .ledger{background:var(--card); border:1px solid var(--rule-strong);}
+  .ledger h2{font-family:'Fraunces', serif; font-size:1.15rem; font-weight:500; margin:0; padding:1.1rem 1.4rem 0.9rem; border-bottom:1px solid var(--rule-strong);}
+  table.ledger-table{width:100%; border-collapse:collapse;}
+  table.ledger-table th{
+    font-size:0.68rem; text-transform:uppercase; letter-spacing:0.06em; color:var(--ink-soft);
+    text-align:left; padding:0.7rem 1.4rem 0.5rem; font-weight:500;
+  }
+  table.ledger-table th.num{text-align:right;}
+  table.ledger-table td{
+    font-family:'JetBrains Mono', monospace; font-size:0.82rem;
+    padding:0.55rem 1.4rem; border-top:1px dashed var(--rule);
+  }
+  table.ledger-table td.item{font-family:'Inter'; font-size:0.85rem;}
+  table.ledger-table td.num{text-align:right;}
+  .pill{
+    display:inline-block; font-family:'Inter'; font-size:0.68rem; padding:2px 8px;
+    border-radius:20px; font-weight:500;
+  }
+  .pill.income{background:#DCEEE5; color:var(--forest-deep);}
+  .pill.expense{background:var(--rust-soft); color:var(--rust);}
+  .pill.savings{background:var(--gold-soft); color:var(--gold);}
+  .empty-note{font-size:0.78rem; color:var(--ink-soft); padding:0.9rem 1.4rem; font-style:italic;}
+
+  footer{margin-top:2.5rem; font-size:0.72rem; color:var(--ink-soft); text-align:center; letter-spacing:0.02em;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="toolbar">
+    <div class="month-controls">
+      <select id="monthSelect"></select>
+      <button class="btn" id="newMonthBtn">+ New month</button>
+      <button class="btn" id="dupMonthBtn">Duplicate as next month</button>
+    </div>
+    <div class="month-controls">
+      <span class="save-status" id="saveStatus">saved locally</span>
+      <button class="btn" id="exportBtn">Export file</button>
+      <button class="btn" id="importBtn">Import file</button>
+      <input type="file" id="fileInput" accept="application/json">
+    </div>
+  </div>
+
+  <header>
+    <div>
+      <h1>Personal budget</h1>
+      <div class="subtitle" id="subtitle">figures in £</div>
+    </div>
+    <div class="ledger-no" id="ledgerNo">LEDGER No.<br>Autosaves to this browser</div>
+  </header>
+
+  <div class="stats" id="stats">
+    <div class="stat income"><div class="label">Total income</div><div class="value" id="stat-income">£0</div></div>
+    <div class="stat expense"><div class="label">Total expenses</div><div class="value" id="stat-expenses">£0</div></div>
+    <div class="stat expense"><div class="label">Total savings</div><div class="value" id="stat-savings">£0</div></div>
+    <div class="stat balance"><div class="label">Cash balance</div><div class="value" id="stat-balance">£0</div></div>
+  </div>
+
+  <div class="grid-tables">
+    <div class="panel" data-table="income">
+      <div class="panel-head"><h2>Income</h2><span class="tag" id="tag-income">£0</span></div>
+      <div class="rows" id="rows-income"></div>
+      <button class="add-row" data-add="income">+ add income source</button>
+    </div>
+    <div class="panel" data-table="expenses">
+      <div class="panel-head"><h2>Expenses</h2><span class="tag" id="tag-expenses">£0</span></div>
+      <div class="rows" id="rows-expenses"></div>
+      <button class="add-row" data-add="expenses">+ add expense</button>
+    </div>
+    <div class="panel" data-table="savings">
+      <div class="panel-head"><h2>Savings</h2><span class="tag" id="tag-savings">£0</span></div>
+      <div class="rows" id="rows-savings"></div>
+      <button class="add-row" data-add="savings">+ add savings item</button>
+    </div>
+  </div>
+
+  <div class="chart-panel">
+    <h2>Cash flow timeline</h2>
+    <div class="note">Only dated items appear on the timeline below. Add a due date to any line to plot it.</div>
+    <div class="chart-row">
+      <div><canvas id="timelineChart"></canvas></div>
+      <div><canvas id="doughnutChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="ledger">
+    <h2>Dated entries, running balance</h2>
+    <table class="ledger-table" id="ledgerTable">
+      <thead>
+        <tr><th>Date</th><th>Item</th><th>Type</th><th class="num">Amount</th><th class="num">Balance</th></tr>
+      </thead>
+      <tbody id="ledgerBody"></tbody>
+    </table>
+    <div class="empty-note" id="ledgerEmpty" style="display:none;">No dated items yet — add a date to an income, expense, or savings line to see it here.</div>
+  </div>
+
+  <footer>Autosaves to this browser as you type. Use Export/Import to move your budget between devices or keep a backup.</footer>
+</div>
+
+<script>
+const STORAGE_KEY = 'personal-budget-v2';
+const DEFAULT_TEMPLATE = () => ({
+  income: [
+    {item:'Income source 1', date:'', amount:0},
+    {item:'Income source 2', date:'', amount:0},
+    {item:'Other', date:'', amount:0},
+  ],
+  expenses: [
+    {item:'Rent/mortgage', date:'', amount:0},
+    {item:'Electric', date:'', amount:0},
+    {item:'Gas', date:'', amount:0},
+    {item:'Cell phone', date:'', amount:0},
+    {item:'Groceries', date:'', amount:0},
+    {item:'Car payment', date:'', amount:0},
+    {item:'Auto expenses', date:'', amount:0},
+    {item:'Student loans', date:'', amount:0},
+    {item:'Credit cards', date:'', amount:0},
+    {item:'Auto insurance', date:'', amount:0},
+    {item:'Personal care', date:'', amount:0},
+    {item:'Entertainment', date:'', amount:0},
+    {item:'Miscellaneous', date:'', amount:0},
+  ],
+  savings: [
+    {item:'Transfer 1', date:'', amount:0},
+  ]
+});
+
+const SEED_MONTH = '2026-08';
+const SEED_DATA = {
+  income: [
+    {item:'Income source 1', date:'2026-08-25', amount:1800},
+    {item:'Income source 2', date:'2026-08-25', amount:500},
+    {item:'Other', date:'2026-08-25', amount:50},
+  ],
+  expenses: [
+    {item:'Rent/mortgage', date:'2026-08-28', amount:325},
+    {item:'Electric', date:'2026-08-29', amount:35},
+    {item:'Gas', date:'', amount:0},
+    {item:'Cell phone', date:'', amount:0},
+    {item:'Groceries', date:'', amount:300},
+    {item:'Car payment', date:'', amount:273},
+    {item:'Auto expenses', date:'2026-08-24', amount:300},
+    {item:'Student loans', date:'', amount:0},
+    {item:'Credit cards', date:'', amount:0},
+    {item:'Auto insurance', date:'', amount:90},
+    {item:'Personal care', date:'', amount:50},
+    {item:'Entertainment', date:'', amount:100},
+    {item:'Miscellaneous', date:'', amount:50},
+  ],
+  savings: [
+    {item:'Transfer 1', date:'2026-08-28', amount:200},
+    {item:'Transfer 2', date:'', amount:250},
+    {item:'Transfer 3', date:'', amount:100},
+  ]
+};
+
+function loadStore(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw) return JSON.parse(raw);
+  }catch(e){ /* storage unavailable, fall through to seed */ }
+  return { months: { [SEED_MONTH]: SEED_DATA }, current: SEED_MONTH };
+}
+
+let store = loadStore();
+if(!store.months || Object.keys(store.months).length === 0){
+  store = { months: { [SEED_MONTH]: SEED_DATA }, current: SEED_MONTH };
+}
+if(!store.months[store.current]) store.current = Object.keys(store.months).sort()[0];
+
+let timelineChart, doughnutChart;
+const gbp = n => '£' + n.toLocaleString('en-GB', {minimumFractionDigits:0, maximumFractionDigits:0});
+const monthLabel = key => {
+  const [y,m] = key.split('-');
+  return new Date(Number(y), Number(m)-1, 1).toLocaleDateString('en-GB', {month:'long', year:'numeric'});
+};
+
+function persist(){
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+    document.getElementById('saveStatus').textContent = 'saved locally · ' + new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+  }catch(e){
+    document.getElementById('saveStatus').textContent = 'autosave unavailable — use Export';
+  }
+}
+
+function currentData(){
+  return store.months[store.current];
+}
+
+function renderMonthSelect(){
+  const sel = document.getElementById('monthSelect');
+  sel.innerHTML = '';
+  Object.keys(store.months).sort().forEach(key => {
+    const opt = document.createElement('option');
+    opt.value = key;
+    opt.textContent = monthLabel(key);
+    if(key === store.current) opt.selected = true;
+    sel.appendChild(opt);
+  });
+}
+
+function renderTable(key){
+  const container = document.getElementById('rows-' + key);
+  container.innerHTML = '';
+  currentData()[key].forEach((row, i) => {
+    const div = document.createElement('div');
+    div.className = 'row';
+    div.innerHTML = `
+      <input type="text" value="${row.item}" data-key="${key}" data-i="${i}" data-field="item">
+      <input type="date" value="${row.date}" data-key="${key}" data-i="${i}" data-field="date">
+      <div class="amt-wrap">
+        <span class="currency">£</span>
+        <input type="number" value="${row.amount}" data-key="${key}" data-i="${i}" data-field="amount">
+      </div>
+      <button class="del" data-del="${key}" data-i="${i}" title="Remove">&times;</button>
+    `;
+    container.appendChild(div);
+  });
+}
+
+function total(key){
+  return currentData()[key].reduce((s, r) => s + (Number(r.amount) || 0), 0);
+}
+
+function renderStats(){
+  const inc = total('income'), exp = total('expenses'), sav = total('savings');
+  const bal = inc - exp - sav;
+  document.getElementById('stat-income').textContent = gbp(inc);
+  document.getElementById('stat-expenses').textContent = gbp(exp);
+  document.getElementById('stat-savings').textContent = gbp(sav);
+  document.getElementById('stat-balance').textContent = gbp(bal);
+  document.getElementById('tag-income').textContent = gbp(inc);
+  document.getElementById('tag-expenses').textContent = gbp(exp);
+  document.getElementById('tag-savings').textContent = gbp(sav);
+}
+
+function buildLedger(){
+  const d = currentData();
+  const events = [];
+  d.income.forEach(r => { if(r.date && r.amount) events.push({date:r.date, item:r.item, type:'income', amount:Number(r.amount)}); });
+  d.expenses.forEach(r => { if(r.date && r.amount) events.push({date:r.date, item:r.item, type:'expense', amount:-Number(r.amount)}); });
+  d.savings.forEach(r => { if(r.date && r.amount) events.push({date:r.date, item:r.item, type:'savings', amount:-Number(r.amount)}); });
+  events.sort((a,b) => a.date.localeCompare(b.date));
+  return events;
+}
+
+function renderLedger(events){
+  const body = document.getElementById('ledgerBody');
+  const empty = document.getElementById('ledgerEmpty');
+  body.innerHTML = '';
+  if(events.length === 0){ empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  let running = 0;
+  events.forEach(ev => {
+    running += ev.amount;
+    const tr = document.createElement('tr');
+    const d = new Date(ev.date + 'T00:00:00');
+    const dstr = d.toLocaleDateString('en-GB', {day:'2-digit', month:'short'});
+    tr.innerHTML = `
+      <td>${dstr}</td>
+      <td class="item">${ev.item}</td>
+      <td><span class="pill ${ev.type}">${ev.type}</span></td>
+      <td class="num">${ev.amount >= 0 ? '' : '-'}${gbp(Math.abs(ev.amount))}</td>
+      <td class="num">${gbp(running)}</td>
+    `;
+    body.appendChild(tr);
+  });
+}
+
+function renderCharts(events){
+  const labels = events.map(ev => {
+    const d = new Date(ev.date + 'T00:00:00');
+    return d.toLocaleDateString('en-GB', {day:'2-digit', month:'short'});
+  });
+  const data = events.map(ev => ev.amount);
+  const colors = events.map(ev => ev.type === 'income' ? '#1D6E56' : (ev.type === 'expense' ? '#B0512E' : '#96731E'));
+
+  const ctx = document.getElementById('timelineChart').getContext('2d');
+  if(timelineChart) timelineChart.destroy();
+  timelineChart = new Chart(ctx, {
+    type: 'bar',
+    data: { labels, datasets: [{ data, backgroundColor: colors, borderRadius: 3 }] },
+    options: {
+      plugins: { legend: { display:false } },
+      scales: {
+        y: { ticks: { callback: v => gbp(v), font:{family:'JetBrains Mono', size:10} }, grid:{color:'#E3E0D3'} },
+        x: { ticks: { font:{family:'JetBrains Mono', size:10} }, grid:{display:false} }
+      }
+    }
+  });
+
+  const inc = total('income'), exp = total('expenses');
+  const spent = Math.min(exp/inc || 0, 1);
+  const ctx2 = document.getElementById('doughnutChart').getContext('2d');
+  if(doughnutChart) doughnutChart.destroy();
+  doughnutChart = new Chart(ctx2, {
+    type: 'doughnut',
+    data: {
+      labels: ['Spent', 'Remaining'],
+      datasets: [{ data: [spent, 1-spent], backgroundColor: ['#B0512E', '#DCEEE5'], borderWidth:0 }]
+    },
+    options: {
+      cutout:'70%',
+      plugins: { legend:{ display:false }, tooltip:{ enabled:false } }
+    }
+  });
+}
+
+function renderAll(){
+  renderMonthSelect();
+  document.getElementById('subtitle').textContent = monthLabel(store.current) + ' · figures in £';
+  document.getElementById('ledgerNo').innerHTML = 'LEDGER No. ' + store.current + '<br>Autosaves to this browser';
+  ['income','expenses','savings'].forEach(renderTable);
+  renderStats();
+  const events = buildLedger();
+  renderLedger(events);
+  renderCharts(events);
+}
+
+document.addEventListener('input', e => {
+  const { key, i, field } = e.target.dataset;
+  if(key && field){
+    currentData()[key][i][field] = field === 'amount' ? Number(e.target.value) : e.target.value;
+    renderStats();
+    const events = buildLedger();
+    renderLedger(events);
+    renderCharts(events);
+    persist();
+  }
+});
+
+document.addEventListener('click', e => {
+  if(e.target.dataset.del !== undefined && e.target.dataset.del !== ''){
+    const key = e.target.dataset.del, i = Number(e.target.dataset.i);
+    currentData()[key].splice(i, 1);
+    renderAll();
+    persist();
+  }
+});
+
+document.querySelectorAll('[data-add]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const key = btn.dataset.add;
+    currentData()[key].push({item:'New item', date:'', amount:0});
+    renderAll();
+    persist();
+  });
+});
+
+document.getElementById('monthSelect').addEventListener('change', e => {
+  store.current = e.target.value;
+  renderAll();
+  persist();
+});
+
+document.getElementById('newMonthBtn').addEventListener('click', () => {
+  const input = prompt('New month (YYYY-MM):', '');
+  if(!input || !/^\d{4}-\d{2}$/.test(input)) return;
+  if(!store.months[input]) store.months[input] = DEFAULT_TEMPLATE();
+  store.current = input;
+  renderAll();
+  persist();
+});
+
+document.getElementById('dupMonthBtn').addEventListener('click', () => {
+  const [y,m] = store.current.split('-').map(Number);
+  const next = new Date(y, m, 1);
+  const nextKey = next.getFullYear() + '-' + String(next.getMonth()+1).padStart(2,'0');
+  const clone = JSON.parse(JSON.stringify(currentData()));
+  clone.income.forEach(r => r.date = '');
+  clone.expenses.forEach(r => r.date = '');
+  clone.savings.forEach(r => r.date = '');
+  store.months[nextKey] = clone;
+  store.current = nextKey;
+  renderAll();
+  persist();
+});
+
+document.getElementById('exportBtn').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify(store, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'personal-budget.json';
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+document.getElementById('importBtn').addEventListener('click', () => {
+  document.getElementById('fileInput').click();
+});
+
+document.getElementById('fileInput').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = evt => {
+    try{
+      const parsed = JSON.parse(evt.target.result);
+      if(parsed.months && parsed.current){
+        store = parsed;
+        renderAll();
+        persist();
+      }else{
+        alert('That file doesn\'t look like a budget export.');
+      }
+    }catch(err){
+      alert('Could not read that file.');
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+});
+
+renderAll();
+</script>
+</body>
+</html>
