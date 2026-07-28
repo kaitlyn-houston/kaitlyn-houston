@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#0F4A38"/>
+  <defs>
+    <linearGradient id="poundGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F1E6CB"/>
+      <stop offset="100%" stop-color="#C9A24B"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(256,256) scale(0.62) translate(-256,-256)">
+    <text x="256" y="340" font-family="Georgia, 'Times New Roman', serif" font-size="300" font-weight="600" fill="url(#poundGrad)" text-anchor="middle">£</text>
+    <line x1="146" y1="392" x2="366" y2="392" stroke="#F1E6CB" stroke-width="14" stroke-linecap="round" opacity="0.55"/>
+  </g>
+</svg>
