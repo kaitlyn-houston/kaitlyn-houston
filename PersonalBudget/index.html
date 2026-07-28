@@ -98,11 +98,16 @@
   }
   .panel-head h2{font-family:'Fraunces', serif; font-size:1.05rem; font-weight:500; margin:0;}
   .panel-head .tag{font-family:'JetBrains Mono', monospace; font-size:0.7rem; color:var(--ink-soft);}
+  .panel-head .sort-hint{
+    font-family:'JetBrains Mono', monospace; font-size:0.65rem; font-weight:400;
+    color:var(--ink-soft); margin-left:0.5rem; text-transform:none; letter-spacing:0;
+  }
   .rows{padding:0.4rem 0;}
   .row{
     display:grid; grid-template-columns:1fr auto auto auto; gap:0.5rem; align-items:center;
     padding:0.55rem 1.1rem; border-bottom:1px dashed var(--rule);
   }
+  .row.row-expense{grid-template-columns:1fr auto auto auto auto;}
   .row:last-child{border-bottom:none;}
   .row input[type=text]{
     border:none; background:transparent; font-family:'Inter'; font-size:0.85rem;
@@ -124,15 +129,25 @@
     padding:0 2px; line-height:1;
   }
   .row .del:hover{color:var(--rust);}
+  .repeat-tick{display:flex; align-items:center; cursor:pointer;}
+  .repeat-tick input[type=checkbox]{
+    width:15px; height:15px; accent-color:var(--forest-deep); cursor:pointer; margin:0;
+  }
   .add-row{
     padding:0.6rem 1.1rem; font-family:'JetBrains Mono', monospace; font-size:0.75rem;
     color:var(--forest-deep); cursor:pointer; border:none; background:none; text-align:left; width:100%;
   }
   .add-row:hover{text-decoration:underline;}
 
+  .note{font-size:0.78rem; color:var(--ink-soft);}
+
+  .weekly{background:var(--card); border:1px solid var(--rule-strong); margin-bottom:3rem;}
+  .weekly h2{font-family:'Fraunces', serif; font-size:1.15rem; font-weight:500; margin:0; padding:1.1rem 1.4rem 0.3rem;}
+  .weekly .note{padding:0 1.4rem 0.9rem; border-bottom:1px solid var(--rule-strong);}
+
   .chart-panel{background:var(--card); border:1px solid var(--rule-strong); padding:1.4rem 1.4rem 1.8rem; margin-bottom:3rem;}
   .chart-panel h2{font-family:'Fraunces', serif; font-size:1.15rem; font-weight:500; margin:0 0 0.3rem;}
-  .chart-panel .note{font-size:0.78rem; color:var(--ink-soft); margin-bottom:1.2rem;}
+  .chart-panel .note{margin-bottom:1.2rem;}
   .chart-row{display:grid; grid-template-columns:2fr 1fr; gap:2rem; align-items:center;}
   @media (max-width:750px){ .chart-row{grid-template-columns:1fr;} }
   canvas{max-height:280px;}
@@ -159,6 +174,17 @@
   .pill.expense{background:var(--rust-soft); color:var(--rust);}
   .pill.savings{background:var(--gold-soft); color:var(--gold);}
   .empty-note{font-size:0.78rem; color:var(--ink-soft); padding:0.9rem 1.4rem; font-style:italic;}
+
+  .week-row{cursor:pointer;}
+  .week-row:hover{background:var(--paper);}
+  .week-chevron{display:inline-block; width:0.9rem; font-size:0.65rem; color:var(--ink-soft);}
+  .week-detail-row td{padding:0; border-top:none;}
+  .week-items{padding:0.3rem 1.4rem 0.9rem; background:var(--paper); display:flex; flex-direction:column; gap:0.4rem;}
+  .week-item{display:flex; align-items:center; gap:0.6rem;}
+  .week-item-name{flex:1; font-family:'Inter'; font-size:0.82rem; color:var(--ink);}
+  .week-item-amount{font-family:'JetBrains Mono', monospace; font-size:0.8rem; color:var(--ink-soft);}
+  .spread-tag{font-size:0.65rem; color:var(--ink-soft); font-style:italic; margin-left:0.4rem;}
+  .week-item-empty{font-size:0.78rem; color:var(--ink-soft); font-style:italic;}
 
   footer{margin-top:2.5rem; font-size:0.72rem; color:var(--ink-soft); text-align:center; letter-spacing:0.02em;}
 </style>
@@ -202,7 +228,7 @@
       <button class="add-row" data-add="income">+ add income source</button>
     </div>
     <div class="panel" data-table="expenses">
-      <div class="panel-head"><h2>Expenses</h2><span class="tag" id="tag-expenses">£0</span></div>
+      <div class="panel-head"><h2>Expenses<span class="sort-hint">highest first</span></h2><span class="tag" id="tag-expenses">£0</span></div>
       <div class="rows" id="rows-expenses"></div>
       <button class="add-row" data-add="expenses">+ add expense</button>
     </div>
@@ -211,6 +237,17 @@
       <div class="rows" id="rows-savings"></div>
       <button class="add-row" data-add="savings">+ add savings item</button>
     </div>
+  </div>
+
+  <div class="weekly">
+    <h2>Weekly breakdown</h2>
+    <div class="note">Dated items land in the week they fall in. Undated lines (like Groceries) are split evenly across the weeks below.</div>
+    <table class="ledger-table" id="weeklyTable">
+      <thead>
+        <tr><th>Week</th><th>Dates</th><th class="num">Income</th><th class="num">Expenses</th><th class="num">Savings</th><th class="num">Net</th></tr>
+      </thead>
+      <tbody id="weeklyBody"></tbody>
+    </table>
   </div>
 
   <div class="chart-panel">
@@ -238,60 +275,74 @@
 
 <script>
 const STORAGE_KEY = 'personal-budget-v2';
+const uid = () => 'r_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
 const DEFAULT_TEMPLATE = () => ({
   income: [
-    {item:'Income source 1', date:'', amount:0},
-    {item:'Income source 2', date:'', amount:0},
-    {item:'Other', date:'', amount:0},
+    {id:uid(), item:'Income source 1', date:'', amount:0},
+    {id:uid(), item:'Income source 2', date:'', amount:0},
+    {id:uid(), item:'Other', date:'', amount:0},
   ],
   expenses: [
-    {item:'Rent/mortgage', date:'', amount:0},
-    {item:'Electric', date:'', amount:0},
-    {item:'Gas', date:'', amount:0},
-    {item:'Cell phone', date:'', amount:0},
-    {item:'Groceries', date:'', amount:0},
-    {item:'Car payment', date:'', amount:0},
-    {item:'Auto expenses', date:'', amount:0},
-    {item:'Student loans', date:'', amount:0},
-    {item:'Credit cards', date:'', amount:0},
-    {item:'Auto insurance', date:'', amount:0},
-    {item:'Personal care', date:'', amount:0},
-    {item:'Entertainment', date:'', amount:0},
-    {item:'Miscellaneous', date:'', amount:0},
+    {id:uid(), item:'Rent/mortgage', date:'', amount:0, recurring:true},
+    {id:uid(), item:'Electric', date:'', amount:0, recurring:true},
+    {id:uid(), item:'Gas', date:'', amount:0, recurring:true},
+    {id:uid(), item:'Cell phone', date:'', amount:0, recurring:true},
+    {id:uid(), item:'Groceries', date:'', amount:0, recurring:false},
+    {id:uid(), item:'Car payment', date:'', amount:0, recurring:true},
+    {id:uid(), item:'Auto expenses', date:'', amount:0, recurring:false},
+    {id:uid(), item:'Student loans', date:'', amount:0, recurring:true},
+    {id:uid(), item:'Credit cards', date:'', amount:0, recurring:false},
+    {id:uid(), item:'Auto insurance', date:'', amount:0, recurring:true},
+    {id:uid(), item:'Personal care', date:'', amount:0, recurring:false},
+    {id:uid(), item:'Entertainment', date:'', amount:0, recurring:false},
+    {id:uid(), item:'Miscellaneous', date:'', amount:0, recurring:false},
   ],
   savings: [
-    {item:'Transfer 1', date:'', amount:0},
+    {id:uid(), item:'Transfer 1', date:'', amount:0},
   ]
 });
 
 const SEED_MONTH = '2026-08';
 const SEED_DATA = {
   income: [
-    {item:'Income source 1', date:'2026-08-25', amount:1800},
-    {item:'Income source 2', date:'2026-08-25', amount:500},
-    {item:'Other', date:'2026-08-25', amount:50},
+    {id:uid(), item:'Income source 1', date:'2026-08-25', amount:1800},
+    {id:uid(), item:'Income source 2', date:'2026-08-25', amount:500},
+    {id:uid(), item:'Other', date:'2026-08-25', amount:50},
   ],
   expenses: [
-    {item:'Rent/mortgage', date:'2026-08-28', amount:325},
-    {item:'Electric', date:'2026-08-29', amount:35},
-    {item:'Gas', date:'', amount:0},
-    {item:'Cell phone', date:'', amount:0},
-    {item:'Groceries', date:'', amount:300},
-    {item:'Car payment', date:'', amount:273},
-    {item:'Auto expenses', date:'2026-08-24', amount:300},
-    {item:'Student loans', date:'', amount:0},
-    {item:'Credit cards', date:'', amount:0},
-    {item:'Auto insurance', date:'', amount:90},
-    {item:'Personal care', date:'', amount:50},
-    {item:'Entertainment', date:'', amount:100},
-    {item:'Miscellaneous', date:'', amount:50},
+    {id:uid(), item:'Rent/mortgage', date:'2026-08-28', amount:325, recurring:true},
+    {id:uid(), item:'Electric', date:'2026-08-29', amount:35, recurring:true},
+    {id:uid(), item:'Gas', date:'', amount:0, recurring:true},
+    {id:uid(), item:'Cell phone', date:'', amount:0, recurring:true},
+    {id:uid(), item:'Groceries', date:'', amount:300, recurring:false},
+    {id:uid(), item:'Car payment', date:'', amount:273, recurring:true},
+    {id:uid(), item:'Auto expenses', date:'2026-08-24', amount:300, recurring:false},
+    {id:uid(), item:'Student loans', date:'', amount:0, recurring:true},
+    {id:uid(), item:'Credit cards', date:'', amount:0, recurring:false},
+    {id:uid(), item:'Auto insurance', date:'', amount:90, recurring:true},
+    {id:uid(), item:'Personal care', date:'', amount:50, recurring:false},
+    {id:uid(), item:'Entertainment', date:'', amount:100, recurring:false},
+    {id:uid(), item:'Miscellaneous', date:'', amount:50, recurring:false},
   ],
   savings: [
-    {item:'Transfer 1', date:'2026-08-28', amount:200},
-    {item:'Transfer 2', date:'', amount:250},
-    {item:'Transfer 3', date:'', amount:100},
+    {id:uid(), item:'Transfer 1', date:'2026-08-28', amount:200},
+    {id:uid(), item:'Transfer 2', date:'', amount:250},
+    {id:uid(), item:'Transfer 3', date:'', amount:100},
   ]
 };
+
+function ensureRowMeta(store){
+  Object.values(store.months || {}).forEach(month => {
+    ['income','expenses','savings'].forEach(key => {
+      (month[key] || []).forEach(row => {
+        if(!row.id) row.id = uid();
+        if(key === 'expenses' && typeof row.recurring !== 'boolean') row.recurring = false;
+      });
+    });
+  });
+  return store;
+}
 
 function loadStore(){
   try{
@@ -306,6 +357,7 @@ if(!store.months || Object.keys(store.months).length === 0){
   store = { months: { [SEED_MONTH]: SEED_DATA }, current: SEED_MONTH };
 }
 if(!store.months[store.current]) store.current = Object.keys(store.months).sort()[0];
+ensureRowMeta(store);
 
 let timelineChart, doughnutChart;
 const gbp = n => '£' + n.toLocaleString('en-GB', {minimumFractionDigits:0, maximumFractionDigits:0});
@@ -342,17 +394,25 @@ function renderMonthSelect(){
 function renderTable(key){
   const container = document.getElementById('rows-' + key);
   container.innerHTML = '';
-  currentData()[key].forEach((row, i) => {
+  const rows = currentData()[key];
+  const ordered = key === 'expenses'
+    ? [...rows].sort((a, b) => (Number(b.amount) || 0) - (Number(a.amount) || 0))
+    : rows;
+  ordered.forEach(row => {
     const div = document.createElement('div');
-    div.className = 'row';
+    div.className = key === 'expenses' ? 'row row-expense' : 'row';
     div.innerHTML = `
-      <input type="text" value="${row.item}" data-key="${key}" data-i="${i}" data-field="item">
-      <input type="date" value="${row.date}" data-key="${key}" data-i="${i}" data-field="date">
+      <input type="text" value="${row.item}" data-key="${key}" data-id="${row.id}" data-field="item">
+      <input type="date" value="${row.date}" data-key="${key}" data-id="${row.id}" data-field="date">
       <div class="amt-wrap">
         <span class="currency">£</span>
-        <input type="number" value="${row.amount}" data-key="${key}" data-i="${i}" data-field="amount">
+        <input type="number" value="${row.amount}" data-key="${key}" data-id="${row.id}" data-field="amount">
       </div>
-      <button class="del" data-del="${key}" data-i="${i}" title="Remove">&times;</button>
+      ${key === 'expenses' ? `
+      <label class="repeat-tick" title="Repeats every month">
+        <input type="checkbox" ${row.recurring ? 'checked' : ''} data-key="${key}" data-id="${row.id}" data-field="recurring">
+      </label>` : ''}
+      <button class="del" data-del="${key}" data-id="${row.id}" title="Remove">&times;</button>
     `;
     container.appendChild(div);
   });
@@ -407,6 +467,106 @@ function renderLedger(events){
   });
 }
 
+function daysInMonth(y, m){
+  return new Date(y, m, 0).getDate(); // m is 1-indexed
+}
+
+function weekBuckets(monthKey){
+  const [y, m] = monthKey.split('-').map(Number);
+  const total = daysInMonth(y, m);
+  const weeks = [];
+  for(let start = 1; start <= total; start += 7){
+    weeks.push({start, end: Math.min(start + 6, total)});
+  }
+  return weeks;
+}
+
+function buildWeeklyBreakdown(){
+  const d = currentData();
+  const [y, m] = store.current.split('-').map(Number);
+  const weeks = weekBuckets(store.current);
+  const totals = weeks.map(() => ({income:0, expenses:0, savings:0}));
+  const items = weeks.map(() => []);
+
+  const distribute = (rows, bucket, type) => {
+    rows.forEach(r => {
+      const amount = Number(r.amount) || 0;
+      if(!amount) return;
+      if(r.date){
+        const day = Math.min(Number(r.date.slice(8, 10)), weeks[weeks.length - 1].end);
+        const idx = weeks.findIndex(w => day >= w.start && day <= w.end);
+        if(idx > -1){
+          totals[idx][bucket] += amount;
+          items[idx].push({item:r.item, type, amount, spread:false});
+        }
+      }else{
+        const share = amount / weeks.length;
+        totals.forEach((t, i) => {
+          t[bucket] += share;
+          items[i].push({item:r.item, type, amount:share, spread:true});
+        });
+      }
+    });
+  };
+
+  distribute(d.income, 'income', 'income');
+  distribute(d.expenses, 'expenses', 'expense');
+  distribute(d.savings, 'savings', 'savings');
+
+  return weeks.map((w, i) => {
+    const startLabel = new Date(y, m - 1, w.start).toLocaleDateString('en-GB', {day:'numeric', month:'short'});
+    const endLabel = new Date(y, m - 1, w.end).toLocaleDateString('en-GB', {day:'numeric', month:'short'});
+    const t = totals[i];
+    return {
+      label: `Week ${i + 1}`,
+      range: `${startLabel} – ${endLabel}`,
+      income: t.income,
+      expenses: t.expenses,
+      savings: t.savings,
+      net: t.income - t.expenses - t.savings,
+      items: items[i]
+    };
+  });
+}
+
+const expandedWeeks = new Set();
+
+function renderWeekly(){
+  const body = document.getElementById('weeklyBody');
+  body.innerHTML = '';
+  buildWeeklyBreakdown().forEach((row, i) => {
+    const isOpen = expandedWeeks.has(i);
+    const tr = document.createElement('tr');
+    tr.className = 'week-row';
+    tr.dataset.weekIndex = i;
+    tr.innerHTML = `
+      <td><span class="week-chevron">${isOpen ? '▾' : '▸'}</span>${row.label}</td>
+      <td>${row.range}</td>
+      <td class="num">${gbp(Math.round(row.income))}</td>
+      <td class="num">${gbp(Math.round(row.expenses))}</td>
+      <td class="num">${gbp(Math.round(row.savings))}</td>
+      <td class="num" style="color:${row.net < 0 ? 'var(--rust)' : 'var(--forest-deep)'}">${row.net < 0 ? '-' : ''}${gbp(Math.round(Math.abs(row.net)))}</td>
+    `;
+    body.appendChild(tr);
+
+    if(isOpen){
+      const detail = document.createElement('tr');
+      detail.className = 'week-detail-row';
+      const itemsHtml = row.items.length
+        ? row.items.map(it => `
+          <div class="week-item">
+            <span class="pill ${it.type}">${it.type}</span>
+            <span class="week-item-name">${it.item}${it.spread ? '<span class="spread-tag">split monthly</span>' : ''}</span>
+            <span class="week-item-amount">${gbp(Math.round(it.amount))}</span>
+          </div>
+        `).join('')
+        : '<div class="week-item-empty">No items this week.</div>';
+      detail.innerHTML = `<td colspan="6"><div class="week-items">${itemsHtml}</div></td>`;
+      body.appendChild(detail);
+    }
+  });
+}
+
 function renderCharts(events){
   const labels = events.map(ev => {
     const d = new Date(ev.date + 'T00:00:00');
@@ -452,27 +612,52 @@ function renderAll(){
   document.getElementById('ledgerNo').innerHTML = 'LEDGER No. ' + store.current + '<br>Autosaves to this browser';
   ['income','expenses','savings'].forEach(renderTable);
   renderStats();
+  renderWeekly();
   const events = buildLedger();
   renderLedger(events);
   renderCharts(events);
 }
 
 document.addEventListener('input', e => {
-  const { key, i, field } = e.target.dataset;
-  if(key && field){
-    currentData()[key][i][field] = field === 'amount' ? Number(e.target.value) : e.target.value;
-    renderStats();
-    const events = buildLedger();
-    renderLedger(events);
-    renderCharts(events);
+  const { key, id, field } = e.target.dataset;
+  if(!key || !field || field === 'recurring') return;
+  const row = currentData()[key].find(r => r.id === id);
+  if(!row) return;
+  row[field] = field === 'amount' ? Number(e.target.value) : e.target.value;
+  renderStats();
+  renderWeekly();
+  const events = buildLedger();
+  renderLedger(events);
+  renderCharts(events);
+  persist();
+});
+
+document.addEventListener('change', e => {
+  const { key, id, field } = e.target.dataset;
+  if(!key || !field) return;
+  const row = currentData()[key].find(r => r.id === id);
+  if(!row) return;
+  if(field === 'recurring'){
+    row.recurring = e.target.checked;
     persist();
+  }else if(field === 'amount' && key === 'expenses'){
+    renderTable('expenses'); // re-settle sort order now that the edit is finished
   }
 });
 
 document.addEventListener('click', e => {
+  const weekRow = e.target.closest('.week-row');
+  if(weekRow){
+    const idx = Number(weekRow.dataset.weekIndex);
+    if(expandedWeeks.has(idx)) expandedWeeks.delete(idx);
+    else expandedWeeks.add(idx);
+    renderWeekly();
+    return;
+  }
   if(e.target.dataset.del !== undefined && e.target.dataset.del !== ''){
-    const key = e.target.dataset.del, i = Number(e.target.dataset.i);
-    currentData()[key].splice(i, 1);
+    const key = e.target.dataset.del, id = e.target.dataset.id;
+    const idx = currentData()[key].findIndex(r => r.id === id);
+    if(idx > -1) currentData()[key].splice(idx, 1);
     renderAll();
     persist();
   }
@@ -481,7 +666,9 @@ document.addEventListener('click', e => {
 document.querySelectorAll('[data-add]').forEach(btn => {
   btn.addEventListener('click', () => {
     const key = btn.dataset.add;
-    currentData()[key].push({item:'New item', date:'', amount:0});
+    const row = {id:uid(), item:'New item', date:'', amount:0};
+    if(key === 'expenses') row.recurring = false;
+    currentData()[key].push(row);
     renderAll();
     persist();
   });
@@ -489,6 +676,7 @@ document.querySelectorAll('[data-add]').forEach(btn => {
 
 document.getElementById('monthSelect').addEventListener('change', e => {
   store.current = e.target.value;
+  expandedWeeks.clear();
   renderAll();
   persist();
 });
@@ -498,6 +686,7 @@ document.getElementById('newMonthBtn').addEventListener('click', () => {
   if(!input || !/^\d{4}-\d{2}$/.test(input)) return;
   if(!store.months[input]) store.months[input] = DEFAULT_TEMPLATE();
   store.current = input;
+  expandedWeeks.clear();
   renderAll();
   persist();
 });
@@ -512,6 +701,7 @@ document.getElementById('dupMonthBtn').addEventListener('click', () => {
   clone.savings.forEach(r => r.date = '');
   store.months[nextKey] = clone;
   store.current = nextKey;
+  expandedWeeks.clear();
   renderAll();
   persist();
 });
@@ -538,7 +728,8 @@ document.getElementById('fileInput').addEventListener('change', e => {
     try{
       const parsed = JSON.parse(evt.target.result);
       if(parsed.months && parsed.current){
-        store = parsed;
+        store = ensureRowMeta(parsed);
+        expandedWeeks.clear();
         renderAll();
         persist();
       }else{
