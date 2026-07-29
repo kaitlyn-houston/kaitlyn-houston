@@ -245,6 +245,11 @@
       <button class="btn" id="importBtn">Import file</button>
       <input type="file" id="fileInput" accept="application/json">
     </div>
+    <div class="month-controls">
+      <span class="save-status" id="syncStatus">Sync: not connected</span>
+      <button class="btn" id="syncBtn">Connect sync</button>
+      <button class="btn" id="syncUnlinkBtn" style="display:none;">Unlink</button>
+    </div>
   </div>
 
   <header>
@@ -411,13 +416,158 @@ const monthLabel = key => {
   return new Date(Number(y), Number(m)-1, 1).toLocaleDateString('en-GB', {month:'long', year:'numeric'});
 };
 
-function persist(){
+function saveLocal(){
   try{
     localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
     document.getElementById('saveStatus').textContent = 'saved locally · ' + new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
   }catch(e){
     document.getElementById('saveStatus').textContent = 'autosave unavailable — use Export';
   }
+}
+
+function persist(){
+  store.updatedAt = new Date().toISOString();
+  saveLocal();
+  scheduleSync();
+}
+
+// --- Cross-device sync via a private GitHub Gist ---
+const SYNC_KEY = 'personal-budget-sync-v1';
+const GIST_DESCRIPTION = 'personal-budget-sync-v1';
+const GIST_FILENAME = 'personal-budget-data.json';
+
+function loadSyncConfig(){
+  try{
+    const raw = localStorage.getItem(SYNC_KEY);
+    return raw ? JSON.parse(raw) : null;
+  }catch(e){ return null; }
+}
+
+function saveSyncConfig(cfg){
+  try{ localStorage.setItem(SYNC_KEY, JSON.stringify(cfg)); }catch(e){ /* ignore */ }
+}
+
+let syncConfig = loadSyncConfig();
+let syncInFlight = false;
+let syncPending = false;
+let syncDebounceTimer = null;
+
+function syncStatusText(){
+  if(!syncConfig || !syncConfig.token) return 'Sync: not connected';
+  if(syncInFlight) return 'Sync: syncing…';
+  if(syncConfig.lastSynced){
+    return 'Synced · ' + new Date(syncConfig.lastSynced).toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'});
+  }
+  return 'Sync: connected';
+}
+
+function renderSyncStatus(){
+  const statusEl = document.getElementById('syncStatus');
+  const btn = document.getElementById('syncBtn');
+  const unlinkBtn = document.getElementById('syncUnlinkBtn');
+  const connected = !!(syncConfig && syncConfig.token);
+  if(statusEl) statusEl.textContent = syncStatusText();
+  if(btn) btn.textContent = connected ? 'Sync now' : 'Connect sync';
+  if(unlinkBtn) unlinkBtn.style.display = connected ? 'inline-block' : 'none';
+}
+
+async function githubApi(path, opts = {}){
+  const res = await fetch('https://api.github.com' + path, {
+    ...opts,
+    headers: {
+      'Authorization': 'Bearer ' + syncConfig.token,
+      'Accept': 'application/vnd.github+json',
+      ...(opts.headers || {})
+    }
+  });
+  if(!res.ok){
+    const body = await res.text().catch(() => '');
+    throw new Error('GitHub API error ' + res.status + ': ' + body.slice(0, 200));
+  }
+  return res.status === 204 ? null : res.json();
+}
+
+async function findExistingGistId(){
+  const gists = await githubApi('/gists?per_page=100');
+  const match = gists.find(g => g.description === GIST_DESCRIPTION);
+  return match ? match.id : null;
+}
+
+async function ensureGist(){
+  if(syncConfig.gistId) return syncConfig.gistId;
+  let id = await findExistingGistId();
+  if(!id){
+    if(!store.updatedAt) store.updatedAt = new Date().toISOString();
+    const created = await githubApi('/gists', {
+      method: 'POST',
+      body: JSON.stringify({
+        description: GIST_DESCRIPTION,
+        public: false,
+        files: { [GIST_FILENAME]: { content: JSON.stringify(store, null, 2) } }
+      })
+    });
+    id = created.id;
+  }
+  syncConfig.gistId = id;
+  saveSyncConfig(syncConfig);
+  return id;
+}
+
+async function pullFromGist(){
+  const id = await ensureGist();
+  const gist = await githubApi('/gists/' + id);
+  const file = gist.files[GIST_FILENAME];
+  if(!file || !file.content) return false;
+  const remote = JSON.parse(file.content);
+  const remoteTime = remote.updatedAt ? new Date(remote.updatedAt).getTime() : 0;
+  const localTime = store.updatedAt ? new Date(store.updatedAt).getTime() : 0;
+  if(remoteTime > localTime){
+    store = ensureRowMeta(remote);
+    return true;
+  }
+  return false;
+}
+
+async function pushToGist(){
+  const id = await ensureGist();
+  store.updatedAt = new Date().toISOString();
+  await githubApi('/gists/' + id, {
+    method: 'PATCH',
+    body: JSON.stringify({ files: { [GIST_FILENAME]: { content: JSON.stringify(store, null, 2) } } })
+  });
+  saveLocal();
+}
+
+async function runSync({push = true, silent = true} = {}){
+  if(!syncConfig || !syncConfig.token) return;
+  if(syncInFlight){ syncPending = true; return; }
+  syncInFlight = true;
+  renderSyncStatus();
+  try{
+    const applied = await pullFromGist();
+    if(applied){
+      saveLocal();
+      expandedWeeks.clear();
+      renderAll();
+      push = false; // remote was newer — nothing new to push back
+    }
+    if(push) await pushToGist();
+    syncConfig.lastSynced = new Date().toISOString();
+    saveSyncConfig(syncConfig);
+  }catch(err){
+    console.error('Sync failed', err);
+    if(!silent) alert('Sync failed: ' + err.message);
+  }finally{
+    syncInFlight = false;
+    renderSyncStatus();
+    if(syncPending){ syncPending = false; runSync({push:true, silent:true}); }
+  }
+}
+
+function scheduleSync(){
+  if(!syncConfig || !syncConfig.token) return;
+  clearTimeout(syncDebounceTimer);
+  syncDebounceTimer = setTimeout(() => runSync({push:true, silent:true}), 1500);
 }
 
 function currentData(){
@@ -788,7 +938,38 @@ document.getElementById('fileInput').addEventListener('change', e => {
   e.target.value = '';
 });
 
+document.getElementById('syncBtn').addEventListener('click', async () => {
+  if(!syncConfig || !syncConfig.token){
+    const token = prompt(
+      'Paste a GitHub Personal Access Token with "gist" scope.\n\n' +
+      'Create one at github.com → Settings → Developer settings → ' +
+      'Personal access tokens → Tokens (classic) → Generate new token, ' +
+      'and check the "gist" scope box.\n\n' +
+      'The token is stored only in this browser and used to sync your budget to a ' +
+      'private Gist on your account. Enter the same token on your other device to link them.',
+      ''
+    );
+    if(!token || !token.trim()) return;
+    syncConfig = { token: token.trim(), gistId: null, lastSynced: null };
+    saveSyncConfig(syncConfig);
+  }
+  renderSyncStatus();
+  await runSync({push:true, silent:false});
+});
+
+document.getElementById('syncUnlinkBtn').addEventListener('click', () => {
+  if(!confirm('Disconnect sync on this device? Your budget stays saved locally, but this device will stop syncing until you reconnect with the token again.')) return;
+  syncConfig = null;
+  localStorage.removeItem(SYNC_KEY);
+  renderSyncStatus();
+});
+
 renderAll();
+renderSyncStatus();
+
+if(syncConfig && syncConfig.token){
+  runSync({push:false, silent:true});
+}
 
 if('serviceWorker' in navigator){
   window.addEventListener('load', () => {
