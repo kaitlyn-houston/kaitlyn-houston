@@ -889,11 +889,19 @@ document.getElementById('newMonthBtn').addEventListener('click', () => {
 document.getElementById('dupMonthBtn').addEventListener('click', () => {
   const [y,m] = store.current.split('-').map(Number);
   const next = new Date(y, m, 1);
-  const nextKey = next.getFullYear() + '-' + String(next.getMonth()+1).padStart(2,'0');
+  const nextY = next.getFullYear();
+  const nextM = next.getMonth() + 1;
+  const nextKey = nextY + '-' + String(nextM).padStart(2,'0');
   const clone = JSON.parse(JSON.stringify(currentData()));
-  clone.income.forEach(r => r.date = '');
-  clone.expenses.forEach(r => r.date = '');
-  clone.savings.forEach(r => r.date = '');
+  const maxDay = daysInMonth(nextY, nextM);
+  const shiftDate = r => {
+    if(!r.date) return;
+    const day = Math.min(Number(r.date.slice(8,10)), maxDay);
+    r.date = nextY + '-' + String(nextM).padStart(2,'0') + '-' + String(day).padStart(2,'0');
+  };
+  clone.income.forEach(shiftDate);
+  clone.expenses.forEach(shiftDate);
+  clone.savings.forEach(shiftDate);
   store.months[nextKey] = clone;
   store.current = nextKey;
   expandedWeeks.clear();
