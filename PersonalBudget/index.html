@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Personal budget</title>
 <meta name="description" content="Track monthly income, expenses, and savings with a running cash-flow ledger.">
 <meta name="theme-color" content="#0F4A38">
@@ -37,8 +37,13 @@
     color:var(--ink);
     font-family:'Inter', sans-serif;
     -webkit-font-smoothing:antialiased;
+    padding-top:env(safe-area-inset-top);
+    padding-bottom:env(safe-area-inset-bottom);
   }
   .wrap{max-width:1040px; margin:0 auto; padding:2.4rem 1.5rem 5rem;}
+  @media (max-width:600px){
+    .wrap{padding:1.4rem 0.9rem 3rem;}
+  }
 
   .toolbar{
     display:flex; justify-content:space-between; align-items:center; gap:1rem;
@@ -73,6 +78,14 @@
   .ledger-no{
     font-family:'JetBrains Mono', monospace; font-size:0.75rem; color:var(--ink-soft);
     text-align:right; line-height:1.6;
+  }
+  @media (max-width:600px){
+    .toolbar{flex-direction:column; align-items:stretch;}
+    .month-controls{flex-wrap:wrap;}
+    .month-controls .btn, .month-controls select{flex:1 1 auto; padding:0.6rem 0.8rem; font-size:0.8rem;}
+    .save-status{flex-basis:100%; order:-1; margin-bottom:0.2rem;}
+    header{padding-bottom:1rem; margin-bottom:1.8rem;}
+    .ledger-no{text-align:left;}
   }
   .stats{
     display:grid; grid-template-columns:repeat(auto-fit, minmax(150px,1fr));
@@ -133,6 +146,29 @@
   .repeat-tick input[type=checkbox]{
     width:15px; height:15px; accent-color:var(--forest-deep); cursor:pointer; margin:0;
   }
+
+  @media (max-width:600px){
+    .row{
+      grid-template-columns:auto auto 1fr auto;
+      grid-template-areas:
+        "item item item item"
+        ".    date amt  del";
+      row-gap:0.5rem; padding:0.75rem 0.9rem;
+    }
+    .row.row-expense{
+      grid-template-columns:auto auto 1fr auto auto;
+      grid-template-areas:
+        "item item item item item"
+        ".    date amt  tick del";
+    }
+    .row-item{grid-area:item; font-size:0.95rem;}
+    .row-date{grid-area:date; width:auto; font-size:0.72rem;}
+    .row .amt-wrap{grid-area:amt; justify-self:end;}
+    .row .repeat-tick{grid-area:tick; justify-self:center;}
+    .row .repeat-tick input[type=checkbox]{width:18px; height:18px;}
+    .row .del{grid-area:del; justify-self:end; font-size:1.1rem; padding:0.2rem 0.3rem;}
+    .row input[type=number]{width:70px;}
+  }
   .add-row{
     padding:0.6rem 1.1rem; font-family:'JetBrains Mono', monospace; font-size:0.75rem;
     color:var(--forest-deep); cursor:pointer; border:none; background:none; text-align:left; width:100%;
@@ -154,18 +190,23 @@
 
   .ledger{background:var(--card); border:1px solid var(--rule-strong);}
   .ledger h2{font-family:'Fraunces', serif; font-size:1.15rem; font-weight:500; margin:0; padding:1.1rem 1.4rem 0.9rem; border-bottom:1px solid var(--rule-strong);}
+  .table-scroll{overflow-x:auto; -webkit-overflow-scrolling:touch;}
   table.ledger-table{width:100%; border-collapse:collapse;}
   table.ledger-table th{
     font-size:0.68rem; text-transform:uppercase; letter-spacing:0.06em; color:var(--ink-soft);
-    text-align:left; padding:0.7rem 1.4rem 0.5rem; font-weight:500;
+    text-align:left; padding:0.7rem 1.4rem 0.5rem; font-weight:500; white-space:nowrap;
   }
   table.ledger-table th.num{text-align:right;}
   table.ledger-table td{
     font-family:'JetBrains Mono', monospace; font-size:0.82rem;
-    padding:0.55rem 1.4rem; border-top:1px dashed var(--rule);
+    padding:0.55rem 1.4rem; border-top:1px dashed var(--rule); white-space:nowrap;
   }
   table.ledger-table td.item{font-family:'Inter'; font-size:0.85rem;}
   table.ledger-table td.num{text-align:right;}
+  @media (max-width:600px){
+    table.ledger-table th, table.ledger-table td{padding:0.5rem 0.8rem; font-size:0.76rem;}
+    .week-items{padding:0.3rem 0.8rem 0.8rem;}
+  }
   .pill{
     display:inline-block; font-family:'Inter'; font-size:0.68rem; padding:2px 8px;
     border-radius:20px; font-weight:500;
@@ -178,7 +219,7 @@
   .week-row{cursor:pointer;}
   .week-row:hover{background:var(--paper);}
   .week-chevron{display:inline-block; width:0.9rem; font-size:0.65rem; color:var(--ink-soft);}
-  .week-detail-row td{padding:0; border-top:none;}
+  .week-detail-row td{padding:0; border-top:none; white-space:normal;}
   .week-items{padding:0.3rem 1.4rem 0.9rem; background:var(--paper); display:flex; flex-direction:column; gap:0.4rem;}
   .week-item{display:flex; align-items:center; gap:0.6rem;}
   .week-item-name{flex:1; font-family:'Inter'; font-size:0.82rem; color:var(--ink);}
@@ -242,12 +283,14 @@
   <div class="weekly">
     <h2>Weekly breakdown</h2>
     <div class="note">Dated items land in the week they fall in. Undated lines (like Groceries) are split evenly across the weeks below.</div>
-    <table class="ledger-table" id="weeklyTable">
-      <thead>
-        <tr><th>Week</th><th>Dates</th><th class="num">Income</th><th class="num">Expenses</th><th class="num">Savings</th><th class="num">Net</th></tr>
-      </thead>
-      <tbody id="weeklyBody"></tbody>
-    </table>
+    <div class="table-scroll">
+      <table class="ledger-table" id="weeklyTable">
+        <thead>
+          <tr><th>Week</th><th>Dates</th><th class="num">Income</th><th class="num">Expenses</th><th class="num">Savings</th><th class="num">Net</th></tr>
+        </thead>
+        <tbody id="weeklyBody"></tbody>
+      </table>
+    </div>
   </div>
 
   <div class="chart-panel">
@@ -261,12 +304,14 @@
 
   <div class="ledger">
     <h2>Dated entries, running balance</h2>
-    <table class="ledger-table" id="ledgerTable">
-      <thead>
-        <tr><th>Date</th><th>Item</th><th>Type</th><th class="num">Amount</th><th class="num">Balance</th></tr>
-      </thead>
-      <tbody id="ledgerBody"></tbody>
-    </table>
+    <div class="table-scroll">
+      <table class="ledger-table" id="ledgerTable">
+        <thead>
+          <tr><th>Date</th><th>Item</th><th>Type</th><th class="num">Amount</th><th class="num">Balance</th></tr>
+        </thead>
+        <tbody id="ledgerBody"></tbody>
+      </table>
+    </div>
     <div class="empty-note" id="ledgerEmpty" style="display:none;">No dated items yet — add a date to an income, expense, or savings line to see it here.</div>
   </div>
 
@@ -402,8 +447,8 @@ function renderTable(key){
     const div = document.createElement('div');
     div.className = key === 'expenses' ? 'row row-expense' : 'row';
     div.innerHTML = `
-      <input type="text" value="${row.item}" data-key="${key}" data-id="${row.id}" data-field="item">
-      <input type="date" value="${row.date}" data-key="${key}" data-id="${row.id}" data-field="date">
+      <input type="text" class="row-item" value="${row.item}" data-key="${key}" data-id="${row.id}" data-field="item">
+      <input type="date" class="row-date" value="${row.date}" data-key="${key}" data-id="${row.id}" data-field="date">
       <div class="amt-wrap">
         <span class="currency">£</span>
         <input type="number" value="${row.amount}" data-key="${key}" data-id="${row.id}" data-field="amount">
