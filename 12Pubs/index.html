@@ -121,6 +121,9 @@
     font-family:'JetBrains Mono', monospace; font-size:0.6rem; letter-spacing:0.06em; text-transform:uppercase;
     background:var(--gold-soft); color:var(--gold); padding:0.1rem 0.4rem; border-radius:3px;
   }
+  .stop.hidden-bonus .stop-name{font-style:italic; letter-spacing:0.08em; color:var(--ink-soft);}
+  .stop.hidden-bonus .stop-rule{font-style:italic;}
+  .stop.hidden-bonus .bonus-tag{background:var(--rule); color:var(--ink-soft);}
   .stop-rule{font-size:0.86rem; color:var(--ink-soft); margin-top:0.15rem;}
   .stop.done .stop-rule{text-decoration:line-through; text-decoration-color:var(--rule-strong); opacity:0.75;}
   .stop-time{font-family:'JetBrains Mono', monospace; font-size:0.72rem; color:var(--pine-deep); margin-top:0.25rem;}
@@ -148,7 +151,7 @@
   <header>
     <div class="kicker">🎄 Belfast Crawl Tracker</div>
     <h1>12 Pubs of Christmas</h1>
-    <input id="crewName" type="text" placeholder="Name this crawl (e.g. The Boys, Dec 2026)" maxlength="60">
+    <input id="crewName" type="text" placeholder="Albufingered Belfast Edition" maxlength="60">
   </header>
 
   <div class="progress-card">
@@ -287,17 +290,23 @@ function render(){
   timeline.innerHTML = STOPS.map((stop, i) => {
     const isDone = !!state.checks[i];
     const isNext = !isDone && i === idx;
+    const isHiddenBonus = stop.bonus && !isDone && !isNext;
     const classes = ['stop'];
     if(isDone) classes.push('done');
     if(isNext) classes.push('next');
+    if(isHiddenBonus) classes.push('hidden-bonus');
     const timeHtml = isDone ? `<div class="stop-time">Checked in ${formatTime(state.checks[i])}</div>` : '';
-    const bonusTag = stop.bonus ? '<span class="bonus-tag">Bonus</span>' : '';
+    const bonusTag = stop.bonus ? `<span class="bonus-tag">${isHiddenBonus ? '🔒 Secret' : 'Bonus'}</span>` : '';
+    const nameHtml = isHiddenBonus ? '???' : escapeHtml(stop.name);
+    const ruleHtml = isHiddenBonus
+      ? 'Make it through the first 11 and this one reveals itself.'
+      : escapeHtml(stop.rule);
     return `
       <li class="${classes.join(' ')}" data-index="${i}">
-        <div class="stop-num">${isDone ? '✓' : i + 1}</div>
+        <div class="stop-num">${isDone ? '✓' : (isHiddenBonus ? '?' : i + 1)}</div>
         <div class="stop-body">
-          <div class="stop-name">${escapeHtml(stop.name)} ${bonusTag}</div>
-          <div class="stop-rule">${escapeHtml(stop.rule)}</div>
+          <div class="stop-name">${nameHtml} ${bonusTag}</div>
+          <div class="stop-rule">${ruleHtml}</div>
           ${timeHtml}
         </div>
       </li>`;
