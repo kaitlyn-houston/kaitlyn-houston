@@ -14,6 +14,8 @@
 <meta name="apple-mobile-web-app-title" content="12 Pubs">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
   :root{
     --paper:#F5F4EE;
@@ -160,24 +162,23 @@
   .action-btns{display:flex; gap:0.6rem; margin-bottom:1.3rem;}
   .action-btns > button{flex:1; min-width:0;}
 
-  .trail-scroll{max-height:62vh; overflow-y:auto; overflow-x:hidden;}
-  .trail-wrap{position:relative; margin:0.5rem auto 0.2rem;}
-  .trail-svg{position:absolute; top:0; left:0; pointer-events:none;}
-  .trail-node{
-    position:absolute; transform:translate(-50%, -18px); display:flex; flex-direction:column;
-    align-items:center; width:118px; text-align:center; text-decoration:none;
+  .map-canvas{
+    width:100%; height:62vh; max-height:460px; border-radius:10px; margin-top:0.6rem;
+    border:1px solid var(--rule); background:#EAE8DE;
   }
-  .trail-dot{
-    width:2.3rem; height:2.3rem; border-radius:50%; background:var(--card); border:2.5px solid var(--rule-strong);
-    color:var(--ink-soft); font-family:'JetBrains Mono', monospace; font-weight:600; font-size:0.85rem;
-    display:flex; align-items:center; justify-content:center; box-shadow:0 2px 5px rgba(0,0,0,0.15); flex-shrink:0;
+  .pin-dot{
+    width:1.9rem; height:1.9rem; border-radius:50% 50% 50% 0; transform:rotate(-45deg);
+    background:var(--card); border:2.5px solid var(--rule-strong); display:flex; align-items:center;
+    justify-content:center; box-shadow:0 2px 5px rgba(0,0,0,0.3);
   }
-  .trail-node.done .trail-dot{background:var(--pine); border-color:var(--pine-deep); color:#fff;}
-  .trail-node.next .trail-dot{border-color:var(--holly); color:var(--holly);}
-  .trail-label{margin-top:0.3rem; font-family:'Inter'; font-weight:600; font-size:0.72rem; color:var(--ink); line-height:1.2;}
-  .trail-node.done .trail-label{color:var(--ink-soft); text-decoration:line-through; text-decoration-color:var(--rule-strong);}
-  .trail-sub{display:block; margin-top:0.15rem; font-family:'JetBrains Mono', monospace; font-size:0.6rem; color:var(--pine-deep);}
-  .trail-locked{display:block; margin-top:0.15rem; font-family:'JetBrains Mono', monospace; font-size:0.58rem; color:var(--ink-soft); font-style:italic;}
+  .pin-dot span{transform:rotate(45deg); font-family:'JetBrains Mono', monospace; font-weight:700; font-size:0.72rem; color:var(--ink-soft);}
+  .pin-dot.done{background:var(--pine); border-color:var(--pine-deep);}
+  .pin-dot.done span{color:#fff;}
+  .pin-dot.next{border-color:var(--holly);}
+  .pin-dot.next span{color:var(--holly);}
+  .pin-popup{font-family:'Inter'; font-size:0.82rem;}
+  .pin-popup b{font-family:'Fraunces', serif; font-size:0.95rem;}
+  .pin-popup a{display:inline-block; margin-top:0.4rem; font-family:'JetBrains Mono', monospace; font-size:0.68rem; color:var(--pine-deep);}
   .wheel-count{font-family:'JetBrains Mono', monospace; font-size:0.7rem; opacity:0.75; display:block; margin-top:0.2rem;}
 
   .wheel-modal{
@@ -292,10 +293,8 @@
   <div class="wheel-modal-inner">
     <button class="wheel-close" id="mapClose" type="button" aria-label="Close">✕</button>
     <h2>Crawl Map</h2>
-    <div class="wheel-sub">Tap a stop to open directions.</div>
-    <div class="trail-scroll">
-      <div class="trail-wrap" id="mapTrail"></div>
-    </div>
+    <div class="wheel-sub">Tap a pin for directions.</div>
+    <div id="mapCanvas" class="map-canvas"></div>
   </div>
 </div>
 
@@ -305,18 +304,18 @@
 
 <script>
 const STOPS = [
-  { name: "Posthouse", rule: "No first names — nicknames or made-up titles only." },
-  { name: "Botanic Inn", rule: "No swearing — keep it clean, or pay the forfeit." },
-  { name: "Parlour", rule: "Wrong-hand pub — drink only with your non-dominant hand." },
-  { name: "SU", rule: "No pointing — keep fingers tucked in when ordering or gesturing." },
-  { name: "Laverys", rule: "Accent pub — speak in a fake or different accent the whole time." },
-  { name: "Points", rule: "Stranger / selfie pub — chat with someone outside the group, or grab a selfie with a willing stranger." },
-  { name: "Tesco", rule: "Everyone shotguns a tin." },
-  { name: "Spoons", rule: "Silent / whisper pub — no talking aloud, or whisper only." },
-  { name: "Christmas Markets", rule: "No toilet — hold it until the next stop." },
-  { name: "Kellys", rule: "Christmas song — sing a line or chorus from a festive tune." },
-  { name: "Duke of York", rule: "Order without naming — ask for drinks without saying the drink's name." },
-  { name: "Dirty Onion / Kremlin", rule: "Free-for-all finale — relax the rules and celebrate making it to 12.", bonus: true }
+  { name: "Posthouse", rule: "No first names — nicknames or made-up titles only.", lat: 54.5808636, lng: -5.9379999 },
+  { name: "Botanic Inn", rule: "No swearing — keep it clean, or pay the forfeit.", lat: 54.5810201, lng: -5.9386073 },
+  { name: "Parlour", rule: "Wrong-hand pub — drink only with your non-dominant hand.", lat: 54.5842297, lng: -5.9379739 },
+  { name: "SU", rule: "No pointing — keep fingers tucked in when ordering or gesturing.", lat: 54.5839495, lng: -5.9328105 },
+  { name: "Laverys", rule: "Accent pub — speak in a fake or different accent the whole time.", lat: 54.5890182, lng: -5.9343848 },
+  { name: "Points", rule: "Stranger / selfie pub — chat with someone outside the group, or grab a selfie with a willing stranger.", lat: 54.5915494, lng: -5.9324222 },
+  { name: "Tesco", rule: "Everyone shotguns a tin.", lat: 54.5910228, lng: -5.9327534 },
+  { name: "Spoons", rule: "Silent / whisper pub — no talking aloud, or whisper only.", lat: 54.5930131, lng: -5.9318917 },
+  { name: "Christmas Markets", rule: "No toilet — hold it until the next stop.", lat: 54.5964356, lng: -5.9295068 },
+  { name: "Kellys", rule: "Christmas song — sing a line or chorus from a festive tune.", lat: 54.5994820, lng: -5.9322015 },
+  { name: "Duke of York", rule: "Order without naming — ask for drinks without saying the drink's name.", lat: 54.6017784, lng: -5.9273238 },
+  { name: "Dirty Onion / Kremlin", rule: "Free-for-all finale — relax the rules and celebrate making it to 12.", bonus: true, lat: 54.6015803, lng: -5.9264559 }
 ];
 
 const FORFEITS = [
@@ -449,58 +448,66 @@ function closeWheel(){
   document.getElementById('wheelModal').hidden = true;
 }
 
-function buildTrailMap(){
-  const idx = nextIndex();
-  const n = STOPS.length;
-  const rowH = 78;
-  const topPad = 36;
-  const leftX = 68, rightX = 198;
-  const width = 266;
-  const height = topPad * 2 + (n - 1) * rowH;
-  const xAt = (i) => (i % 2 === 0 ? leftX : rightX);
-  const yAt = (i) => topPad + i * rowH;
+let leafletMap = null;
+let mapLayer = null;
 
-  let svgLines = '';
-  for(let i = 0; i < n - 1; i++){
-    const done = !!state.checks[i];
-    svgLines += `<line x1="${xAt(i)}" y1="${yAt(i)}" x2="${xAt(i + 1)}" y2="${yAt(i + 1)}" stroke="${done ? '#1D6E56' : '#B9B5A4'}" stroke-width="4" stroke-linecap="round" ${done ? '' : 'stroke-dasharray="7 7"'}/>`;
+function pinIcon(content, isDone, isNext){
+  const classes = ['pin-dot'];
+  if(isDone) classes.push('done');
+  if(isNext) classes.push('next');
+  return L.divIcon({
+    className: '',
+    html: `<div class="${classes.join(' ')}"><span>${content}</span></div>`,
+    iconSize: [28, 28],
+    iconAnchor: [14, 28],
+    popupAnchor: [0, -26]
+  });
+}
+
+function buildRealMap(){
+  const idx = nextIndex();
+
+  if(!leafletMap){
+    leafletMap = L.map('mapCanvas', { attributionControl: true });
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(leafletMap);
+    mapLayer = L.layerGroup().addTo(leafletMap);
+  } else {
+    mapLayer.clearLayers();
   }
 
-  let nodesHtml = '';
-  for(let i = 0; i < n; i++){
-    const stop = STOPS[i];
+  for(let i = 0; i < STOPS.length - 1; i++){
+    const done = !!state.checks[i];
+    L.polyline([[STOPS[i].lat, STOPS[i].lng], [STOPS[i + 1].lat, STOPS[i + 1].lng]], {
+      color: done ? '#1D6E56' : '#B9B5A4',
+      weight: 4,
+      opacity: done ? 0.9 : 0.7,
+      dashArray: done ? null : '2 9',
+      lineCap: 'round'
+    }).addTo(mapLayer);
+  }
+
+  STOPS.forEach((stop, i) => {
     const isDone = !!state.checks[i];
     const isNext = !isDone && i === idx;
     const isHiddenBonus = stop.bonus && !isDone && !isNext;
-    const classes = ['trail-node'];
-    if(isDone) classes.push('done');
-    if(isNext) classes.push('next');
     const dotContent = isDone ? '✓' : (isHiddenBonus ? '?' : i + 1);
-    const nameHtml = isHiddenBonus ? '???' : escapeHtml(stop.name);
-    const extraHtml = isHiddenBonus
-      ? '<span class="trail-locked">🔒 hidden</span>'
-      : `<span class="trail-sub">Open ↗</span>`;
-    const tag = isHiddenBonus ? 'div' : 'a';
-    const hrefAttr = isHiddenBonus
-      ? ''
-      : `href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(stop.name + ', Belfast')}" target="_blank" rel="noopener"`;
-    nodesHtml += `
-      <${tag} class="${classes.join(' ')}" style="left:${xAt(i)}px; top:${yAt(i)}px;" ${hrefAttr}>
-        <div class="trail-dot">${dotContent}</div>
-        <div class="trail-label">${nameHtml}</div>
-        ${extraHtml}
-      </${tag}>`;
-  }
+    const marker = L.marker([stop.lat, stop.lng], { icon: pinIcon(dotContent, isDone, isNext) }).addTo(mapLayer);
+    const popupHtml = isHiddenBonus
+      ? `<div class="pin-popup"><b>???</b><br>Reveals once you get through the first 11.</div>`
+      : `<div class="pin-popup"><b>${escapeHtml(stop.name)}</b><br>${escapeHtml(stop.rule)}<br><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(stop.name + ', Belfast')}" target="_blank" rel="noopener">Directions ↗</a></div>`;
+    marker.bindPopup(popupHtml);
+  });
 
-  const container = document.getElementById('mapTrail');
-  container.style.width = width + 'px';
-  container.style.height = height + 'px';
-  container.innerHTML = `<svg class="trail-svg" width="${width}" height="${height}">${svgLines}</svg>${nodesHtml}`;
+  leafletMap.invalidateSize();
+  leafletMap.fitBounds(L.latLngBounds(STOPS.map(s => [s.lat, s.lng])), { padding: [26, 26] });
 }
 
 function openMap(){
-  buildTrailMap();
   document.getElementById('mapModal').hidden = false;
+  setTimeout(buildRealMap, 30);
 }
 
 function closeMap(){
