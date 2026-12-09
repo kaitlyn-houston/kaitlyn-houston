@@ -155,11 +155,11 @@
 
   .wheel-modal{
     position:fixed; inset:0; background:rgba(28,36,32,0.55); display:flex;
-    align-items:center; justify-content:center; padding:1.2rem; z-index:100;
+    align-items:center; justify-content:center; padding:0.8rem; z-index:100;
   }
   .wheel-modal[hidden]{display:none;}
   .wheel-modal-inner{
-    background:var(--paper); border-radius:14px; padding:1.6rem 1.4rem 1.8rem; max-width:340px; width:100%;
+    background:var(--paper); border-radius:14px; padding:1.6rem 1.1rem 1.8rem; max-width:400px; width:100%;
     text-align:center; position:relative; box-shadow:0 20px 50px rgba(0,0,0,0.3);
   }
   .wheel-close{
@@ -169,24 +169,24 @@
   .wheel-modal-inner h2{font-family:'Fraunces', serif; font-size:1.2rem; margin:0 0 0.2rem;}
   .wheel-modal-inner .wheel-sub{font-size:0.78rem; color:var(--ink-soft); margin:0 0 1.1rem;}
 
-  .wheel-stage{position:relative; width:230px; height:230px; margin:0 auto 1.3rem;}
+  .wheel-stage{position:relative; width:min(78vw, 320px); height:min(78vw, 320px); margin:0 auto 1.3rem;}
   .wheel-pointer{
-    position:absolute; top:-6px; left:50%; transform:translateX(-50%); width:0; height:0;
-    border-left:11px solid transparent; border-right:11px solid transparent; border-top:18px solid var(--gold);
+    position:absolute; top:-7px; left:50%; transform:translateX(-50%); width:0; height:0;
+    border-left:14px solid transparent; border-right:14px solid transparent; border-top:22px solid var(--gold);
     z-index:2; filter:drop-shadow(0 2px 2px rgba(0,0,0,0.25));
   }
   .wheel{
-    position:absolute; inset:0; border-radius:50%; border:5px solid var(--card);
+    position:absolute; inset:0; border-radius:50%; border:6px solid var(--card);
     box-shadow:0 4px 18px rgba(0,0,0,0.25); transition:transform 3.2s cubic-bezier(0.12,0.67,0.1,1);
   }
   .wheel-label{
-    position:absolute; left:50%; top:50%; width:74px; margin-left:-37px; margin-top:-0.7em;
-    font-family:'Inter'; font-weight:600; font-size:0.62rem; line-height:1.15;
+    position:absolute; left:50%; top:50%; width:30%; margin-left:-15%; margin-top:-0.7em;
+    font-family:'Inter'; font-weight:600; font-size:0.78rem; line-height:1.2;
     color:#FBF8EF; text-shadow:0 1px 2px rgba(0,0,0,0.45); text-align:center;
   }
   .wheel-hub{
-    position:absolute; left:50%; top:50%; width:22px; height:22px; margin:-11px;
-    border-radius:50%; background:var(--card); border:2px solid var(--gold); z-index:2;
+    position:absolute; left:50%; top:50%; width:28px; height:28px; margin:-14px;
+    border-radius:50%; background:var(--card); border:3px solid var(--gold); z-index:2;
   }
 
   .btn-spin{
@@ -339,9 +339,10 @@ function buildWheel(){
   const stops = FORFEITS.map((_, i) => `${WHEEL_COLORS[i % WHEEL_COLORS.length]} ${i * seg}deg ${(i + 1) * seg}deg`).join(', ');
   const wheelEl = document.getElementById('wheel');
   wheelEl.style.background = `conic-gradient(from ${-seg / 2}deg, ${stops})`;
+  const radius = (wheelEl.getBoundingClientRect().width || 300) * 0.36;
   wheelEl.innerHTML = FORFEITS.map((f, i) => {
     const angle = i * seg;
-    return `<span class="wheel-label" style="transform:rotate(${angle}deg) translateY(-88px) rotate(${-angle}deg)">${escapeHtml(f)}</span>`;
+    return `<span class="wheel-label" style="transform:rotate(${angle}deg) translateY(-${radius}px) rotate(${-angle}deg)">${escapeHtml(f)}</span>`;
   }).join('');
 }
 
@@ -353,6 +354,7 @@ function updateWheelCount(){
 function openWheel(){
   document.getElementById('wheelResult').textContent = '';
   document.getElementById('wheelModal').hidden = false;
+  buildWheel();
 }
 
 function closeWheel(){
