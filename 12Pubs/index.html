@@ -144,6 +144,57 @@
   @keyframes fall{
     to{ transform:translateY(110vh) rotate(540deg); opacity:0.3; }
   }
+
+  .wheel-btn{
+    display:block; width:100%; margin:0 0 1.3rem; font-family:'Inter'; font-weight:600; font-size:0.9rem;
+    padding:0.75rem 1rem; border:1px solid var(--holly); background:var(--holly-soft); color:var(--holly-deep);
+    border-radius:10px; cursor:pointer; text-align:center;
+  }
+  .wheel-btn:active{background:var(--holly); color:#fff;}
+  .wheel-count{font-family:'JetBrains Mono', monospace; font-size:0.7rem; opacity:0.75; display:block; margin-top:0.2rem;}
+
+  .wheel-modal{
+    position:fixed; inset:0; background:rgba(28,36,32,0.55); display:flex;
+    align-items:center; justify-content:center; padding:1.2rem; z-index:100;
+  }
+  .wheel-modal[hidden]{display:none;}
+  .wheel-modal-inner{
+    background:var(--paper); border-radius:14px; padding:1.6rem 1.4rem 1.8rem; max-width:340px; width:100%;
+    text-align:center; position:relative; box-shadow:0 20px 50px rgba(0,0,0,0.3);
+  }
+  .wheel-close{
+    position:absolute; top:0.6rem; right:0.8rem; background:none; border:none; font-size:1.2rem;
+    line-height:1; color:var(--ink-soft); cursor:pointer; padding:0.3rem;
+  }
+  .wheel-modal-inner h2{font-family:'Fraunces', serif; font-size:1.2rem; margin:0 0 0.2rem;}
+  .wheel-modal-inner .wheel-sub{font-size:0.78rem; color:var(--ink-soft); margin:0 0 1.1rem;}
+
+  .wheel-stage{position:relative; width:230px; height:230px; margin:0 auto 1.3rem;}
+  .wheel-pointer{
+    position:absolute; top:-6px; left:50%; transform:translateX(-50%); width:0; height:0;
+    border-left:11px solid transparent; border-right:11px solid transparent; border-top:18px solid var(--gold);
+    z-index:2; filter:drop-shadow(0 2px 2px rgba(0,0,0,0.25));
+  }
+  .wheel{
+    position:absolute; inset:0; border-radius:50%; border:5px solid var(--card);
+    box-shadow:0 4px 18px rgba(0,0,0,0.25); transition:transform 3.2s cubic-bezier(0.12,0.67,0.1,1);
+  }
+  .wheel-label{
+    position:absolute; left:50%; top:50%; width:74px; margin-left:-37px; margin-top:-0.7em;
+    font-family:'Inter'; font-weight:600; font-size:0.62rem; line-height:1.15;
+    color:#FBF8EF; text-shadow:0 1px 2px rgba(0,0,0,0.45); text-align:center;
+  }
+  .wheel-hub{
+    position:absolute; left:50%; top:50%; width:22px; height:22px; margin:-11px;
+    border-radius:50%; background:var(--card); border:2px solid var(--gold); z-index:2;
+  }
+
+  .btn-spin{
+    font-family:'Inter'; font-weight:600; font-size:0.95rem; padding:0.65rem 1.7rem;
+    border:none; border-radius:8px; background:var(--holly); color:#fff; cursor:pointer;
+  }
+  .btn-spin:disabled{opacity:0.6; cursor:default;}
+  .wheel-result{margin-top:1rem; font-family:'Fraunces', serif; font-size:1.05rem; color:var(--holly-deep); min-height:1.6em;}
 </style>
 </head>
 <body>
@@ -164,10 +215,30 @@
 
   <div id="bannerSlot"></div>
 
+  <button class="wheel-btn" id="wheelBtn" type="button">
+    🎡 Broke a rule? Spin the wheel of forfeits
+    <span class="wheel-count" id="wheelCount"></span>
+  </button>
+
   <ol class="timeline" id="timeline"></ol>
 
   <div class="actions">
     <button class="btn-reset" id="resetBtn" type="button">Reset crawl</button>
+  </div>
+</div>
+
+<div class="wheel-modal" id="wheelModal" hidden>
+  <div class="wheel-modal-inner">
+    <button class="wheel-close" id="wheelClose" type="button" aria-label="Close">✕</button>
+    <h2>Wheel of Forfeits</h2>
+    <div class="wheel-sub">Rule broken. Spin to find out the price.</div>
+    <div class="wheel-stage">
+      <div class="wheel-pointer"></div>
+      <div class="wheel" id="wheel"></div>
+      <div class="wheel-hub"></div>
+    </div>
+    <button class="btn-spin" id="spinBtn" type="button">Spin</button>
+    <div class="wheel-result" id="wheelResult"></div>
   </div>
 </div>
 
@@ -186,6 +257,16 @@ const STOPS = [
   { name: "Duke of York", rule: "Order without naming — ask for drinks without saying the drink's name." },
   { name: "Dirty Onion / Kremlin", rule: "Free-for-all finale — relax the rules and celebrate making it to 12.", bonus: true }
 ];
+
+const FORFEITS = [
+  "Pint of water",
+  "Baby Bird — shot of group's choice",
+  "Bartenders Shot",
+  "Hat of shame",
+  "Jingle confession",
+  "Toast Master"
+];
+const WHEEL_COLORS = ["#7A1B2A", "#1D6E56", "#96731E", "#591220", "#0F4A38", "#6B5215"];
 
 const STORAGE_KEY = "twelvePubs.v1";
 
@@ -248,6 +329,62 @@ function launchConfetti(){
     document.body.appendChild(piece);
     setTimeout(() => piece.remove(), 4500);
   }
+}
+
+let wheelRotation = 0;
+let wheelSpinning = false;
+
+function buildWheel(){
+  const seg = 360 / FORFEITS.length;
+  const stops = FORFEITS.map((_, i) => `${WHEEL_COLORS[i % WHEEL_COLORS.length]} ${i * seg}deg ${(i + 1) * seg}deg`).join(', ');
+  const wheelEl = document.getElementById('wheel');
+  wheelEl.style.background = `conic-gradient(from ${-seg / 2}deg, ${stops})`;
+  wheelEl.innerHTML = FORFEITS.map((f, i) => {
+    const angle = i * seg;
+    return `<span class="wheel-label" style="transform:rotate(${angle}deg) translateY(-88px) rotate(${-angle}deg)">${escapeHtml(f)}</span>`;
+  }).join('');
+}
+
+function updateWheelCount(){
+  const n = state.forfeitsSpun || 0;
+  document.getElementById('wheelCount').textContent = n ? `${n} spun tonight` : '';
+}
+
+function openWheel(){
+  document.getElementById('wheelResult').textContent = '';
+  document.getElementById('wheelModal').hidden = false;
+}
+
+function closeWheel(){
+  document.getElementById('wheelModal').hidden = true;
+}
+
+function spinWheel(){
+  if(wheelSpinning) return;
+  wheelSpinning = true;
+  document.getElementById('spinBtn').disabled = true;
+  document.getElementById('wheelResult').textContent = '';
+
+  const n = FORFEITS.length;
+  const seg = 360 / n;
+  const choice = Math.floor(Math.random() * n);
+  const targetMod = ((360 - choice * seg) % 360 + 360) % 360;
+  const currentMod = ((wheelRotation % 360) + 360) % 360;
+  let delta = targetMod - currentMod;
+  if(delta <= 0) delta += 360;
+  const jitter = (Math.random() - 0.5) * (seg * 0.4);
+  wheelRotation += 360 * 5 + delta + jitter;
+
+  document.getElementById('wheel').style.transform = `rotate(${wheelRotation}deg)`;
+
+  setTimeout(() => {
+    wheelSpinning = false;
+    document.getElementById('spinBtn').disabled = false;
+    document.getElementById('wheelResult').innerHTML = `🎯 <strong>${escapeHtml(FORFEITS[choice])}</strong>`;
+    state.forfeitsSpun = (state.forfeitsSpun || 0) + 1;
+    save();
+    updateWheelCount();
+  }, 3300);
 }
 
 function render(){
@@ -337,10 +474,19 @@ document.getElementById('resetBtn').addEventListener('click', () => {
   render();
 });
 
+document.getElementById('wheelBtn').addEventListener('click', openWheel);
+document.getElementById('wheelClose').addEventListener('click', closeWheel);
+document.getElementById('wheelModal').addEventListener('click', (e) => {
+  if(e.target.id === 'wheelModal') closeWheel();
+});
+document.getElementById('spinBtn').addEventListener('click', spinWheel);
+
 setInterval(() => {
   if(state.startedAt) render();
 }, 30000);
 
+buildWheel();
+updateWheelCount();
 render();
 
 if('serviceWorker' in navigator){
