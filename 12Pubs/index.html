@@ -195,6 +195,22 @@
   }
   .btn-spin:disabled{opacity:0.6; cursor:default;}
   .wheel-result{margin-top:1rem; font-family:'Fraunces', serif; font-size:1.05rem; color:var(--holly-deep); min-height:1.6em;}
+
+  .egg-modal{
+    position:fixed; inset:0; background:rgba(28,36,32,0.45); display:flex;
+    align-items:center; justify-content:center; padding:1.2rem; z-index:200; cursor:pointer;
+  }
+  .egg-modal[hidden]{display:none;}
+  .egg-card{
+    background:var(--card); padding:0.5rem; border-radius:14px; max-width:230px; width:100%;
+    box-shadow:0 20px 50px rgba(0,0,0,0.35); transform:rotate(-2deg);
+    animation:eggPop 0.35s cubic-bezier(0.34,1.56,0.64,1);
+  }
+  .egg-card img{display:block; width:100%; border-radius:8px;}
+  @keyframes eggPop{
+    from{ transform:scale(0.7) rotate(-2deg); opacity:0; }
+    to{ transform:scale(1) rotate(-2deg); opacity:1; }
+  }
 </style>
 </head>
 <body>
@@ -242,6 +258,10 @@
   </div>
 </div>
 
+<div class="egg-modal" id="eggModal" hidden>
+  <div class="egg-card"><img id="eggImg" src="" alt="Crew photo"></div>
+</div>
+
 <script>
 const STOPS = [
   { name: "Posthouse", rule: "No first names — nicknames or made-up titles only." },
@@ -267,6 +287,32 @@ const FORFEITS = [
   "Toast Master"
 ];
 const WHEEL_COLORS = ["#7A1B2A", "#1D6E56", "#96731E", "#591220", "#0F4A38", "#6B5215"];
+
+const CREW_PHOTOS = [
+  "images/crew-1.jpg",
+  "images/crew-2.jpg",
+  "images/crew-3.jpg",
+  "images/crew-4.jpg",
+  "images/crew-5.jpg",
+  "images/crew-6.jpg"
+];
+let lastEggPhoto = null;
+let eggTimer = null;
+
+function maybeShowEgg(chance){
+  if(Math.random() > chance) return;
+  const pool = CREW_PHOTOS.length > 1 ? CREW_PHOTOS.filter(p => p !== lastEggPhoto) : CREW_PHOTOS;
+  const photo = pool[Math.floor(Math.random() * pool.length)];
+  lastEggPhoto = photo;
+  document.getElementById('eggImg').src = photo;
+  document.getElementById('eggModal').hidden = false;
+  clearTimeout(eggTimer);
+  eggTimer = setTimeout(closeEgg, 3200);
+}
+
+function closeEgg(){
+  document.getElementById('eggModal').hidden = true;
+}
 
 const STORAGE_KEY = "twelvePubs.v1";
 
@@ -312,6 +358,7 @@ function toggleCheck(i){
     if(!state.startedAt) state.startedAt = Date.now();
     state.checks[i] = Date.now();
     if(i === STOPS.length - 1) launchConfetti();
+    else maybeShowEgg(0.3);
   }
   save();
   render();
@@ -386,6 +433,7 @@ function spinWheel(){
     state.forfeitsSpun = (state.forfeitsSpun || 0) + 1;
     save();
     updateWheelCount();
+    maybeShowEgg(0.3);
   }, 3300);
 }
 
@@ -482,6 +530,7 @@ document.getElementById('wheelModal').addEventListener('click', (e) => {
   if(e.target.id === 'wheelModal') closeWheel();
 });
 document.getElementById('spinBtn').addEventListener('click', spinWheel);
+document.getElementById('eggModal').addEventListener('click', closeEgg);
 
 setInterval(() => {
   if(state.startedAt) render();
