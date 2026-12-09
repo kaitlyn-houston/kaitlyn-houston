@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>12 Pubs of Christmas</title>
+<meta name="description" content="Track your crew's progress round the 12 Pubs of Christmas crawl, one rule-bound stop at a time.">
+<meta name="theme-color" content="#7A1B2A">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="12 Pubs">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#F5F4EE;
+    --ink:#1C2420;
+    --ink-soft:#5B6660;
+    --rule:#D8D5C8;
+    --rule-strong:#B9B5A4;
+    --card:#FFFFFE;
+    --holly:#7A1B2A;
+    --holly-deep:#591220;
+    --holly-soft:#F1DCD9;
+    --pine:#1D6E56;
+    --pine-deep:#0F4A38;
+    --pine-soft:#DCEAE3;
+    --gold:#96731E;
+    --gold-soft:#F1E6CB;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter', sans-serif;
+    -webkit-font-smoothing:antialiased;
+    padding-top:env(safe-area-inset-top);
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  .wrap{max-width:640px; margin:0 auto; padding:2.2rem 1.5rem 4rem;}
+  @media (max-width:600px){
+    .wrap{padding:1.3rem 0.9rem 3rem;}
+  }
+
+  header{text-align:center; margin-bottom:1.6rem;}
+  .kicker{
+    font-family:'JetBrains Mono', monospace; font-size:0.7rem; letter-spacing:0.12em;
+    text-transform:uppercase; color:var(--holly); font-weight:600;
+  }
+  h1{
+    font-family:'Fraunces', serif; font-weight:600; font-size:2.1rem; margin:0.3rem 0 0.6rem;
+    line-height:1.1;
+  }
+  input#crewName{
+    display:block; width:100%; text-align:center; border:none; background:transparent;
+    font-family:'Inter'; font-size:0.95rem; color:var(--ink-soft); font-style:italic;
+    padding:0.3rem; border-bottom:1px dashed var(--rule-strong);
+  }
+  input#crewName:focus{outline:none; border-bottom-color:var(--holly);}
+  input#crewName::placeholder{color:var(--ink-soft); opacity:0.6;}
+
+  .progress-card{
+    background:var(--card); border:1px solid var(--rule); border-radius:10px;
+    padding:1.2rem 1.3rem; margin-bottom:1.1rem;
+  }
+  .progress-top{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:0.6rem; gap:0.6rem; flex-wrap:wrap;}
+  .progress-count{font-family:'Fraunces', serif; font-weight:600; font-size:1.3rem;}
+  .progress-elapsed{font-family:'JetBrains Mono', monospace; font-size:0.78rem; color:var(--ink-soft);}
+  .bar-track{height:10px; background:var(--pine-soft); border-radius:6px; overflow:hidden;}
+  .bar-fill{height:100%; background:linear-gradient(90deg, var(--pine), var(--pine-deep)); border-radius:6px; transition:width 0.4s ease;}
+
+  .next-banner{
+    display:flex; align-items:center; gap:0.9rem;
+    background:var(--holly); color:var(--gold-soft);
+    border-radius:10px; padding:0.9rem 1.1rem; margin-bottom:1.3rem;
+  }
+  .next-banner .num{
+    font-family:'Fraunces', serif; font-weight:600; font-size:1.3rem;
+    background:rgba(255,255,255,0.14); width:2.4rem; height:2.4rem; border-radius:50%;
+    display:flex; align-items:center; justify-content:center; flex-shrink:0;
+  }
+  .next-banner .label{font-family:'JetBrains Mono', monospace; font-size:0.65rem; letter-spacing:0.08em; text-transform:uppercase; opacity:0.75;}
+  .next-banner .name{font-family:'Fraunces', serif; font-size:1.15rem; font-weight:600; margin:0.1rem 0 0.15rem;}
+  .next-banner .rule{font-size:0.82rem; opacity:0.92;}
+
+  .finale-banner{
+    background:linear-gradient(135deg, var(--gold-soft), #fff);
+    border:1px solid var(--gold); border-radius:10px; padding:1.3rem;
+    text-align:center; margin-bottom:1.3rem; position:relative; overflow:hidden;
+  }
+  .finale-banner .big{font-family:'Fraunces', serif; font-size:1.3rem; font-weight:600; color:var(--holly-deep);}
+  .finale-banner .small{font-size:0.85rem; color:var(--ink-soft); margin-top:0.3rem;}
+
+  ol.timeline{list-style:none; margin:0; padding:0; position:relative;}
+  ol.timeline::before{
+    content:''; position:absolute; left:1.45rem; top:0.5rem; bottom:0.5rem; width:2px;
+    background:var(--rule);
+  }
+  .stop{
+    position:relative; display:flex; gap:0.9rem; align-items:flex-start;
+    padding:0.7rem 0.2rem; cursor:pointer; user-select:none;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .stop-num{
+    flex-shrink:0; width:2.9rem; height:2.9rem; border-radius:50%;
+    background:var(--card); border:2px solid var(--rule-strong); color:var(--ink-soft);
+    font-family:'JetBrains Mono', monospace; font-weight:600; font-size:0.95rem;
+    display:flex; align-items:center; justify-content:center; z-index:1;
+    transition:background 0.2s, border-color 0.2s, color 0.2s;
+  }
+  .stop.done .stop-num{background:var(--pine); border-color:var(--pine-deep); color:#fff;}
+  .stop.next .stop-num{border-color:var(--holly); color:var(--holly);}
+  .stop-body{flex:1; padding-top:0.15rem; min-width:0;}
+  .stop-name{font-family:'Fraunces', serif; font-weight:600; font-size:1.05rem; display:flex; align-items:baseline; gap:0.5rem; flex-wrap:wrap;}
+  .stop.done .stop-name{color:var(--ink-soft);}
+  .bonus-tag{
+    font-family:'JetBrains Mono', monospace; font-size:0.6rem; letter-spacing:0.06em; text-transform:uppercase;
+    background:var(--gold-soft); color:var(--gold); padding:0.1rem 0.4rem; border-radius:3px;
+  }
+  .stop-rule{font-size:0.86rem; color:var(--ink-soft); margin-top:0.15rem;}
+  .stop.done .stop-rule{text-decoration:line-through; text-decoration-color:var(--rule-strong); opacity:0.75;}
+  .stop-time{font-family:'JetBrains Mono', monospace; font-size:0.72rem; color:var(--pine-deep); margin-top:0.25rem;}
+  .stop + .stop{border-top:1px solid transparent;}
+
+  .actions{display:flex; justify-content:center; margin-top:1.8rem;}
+  .btn-reset{
+    font-family:'Inter'; font-size:0.78rem; font-weight:500; padding:0.5rem 1rem;
+    border:1px solid var(--rule-strong); background:var(--card); color:var(--ink-soft);
+    border-radius:6px; cursor:pointer;
+  }
+  .btn-reset:active{background:var(--holly-soft); border-color:var(--holly);}
+
+  .confetti-piece{
+    position:fixed; top:-10px; width:8px; height:14px; z-index:50; pointer-events:none;
+    animation:fall linear forwards;
+  }
+  @keyframes fall{
+    to{ transform:translateY(110vh) rotate(540deg); opacity:0.3; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">🎄 Belfast Crawl Tracker</div>
+    <h1>12 Pubs of Christmas</h1>
+    <input id="crewName" type="text" placeholder="Name this crawl (e.g. The Boys, Dec 2026)" maxlength="60">
+  </header>
+
+  <div class="progress-card">
+    <div class="progress-top">
+      <div class="progress-count" id="progressCount">0 / 12 stops</div>
+      <div class="progress-elapsed" id="progressElapsed"></div>
+    </div>
+    <div class="bar-track"><div class="bar-fill" id="barFill" style="width:0%"></div></div>
+  </div>
+
+  <div id="bannerSlot"></div>
+
+  <ol class="timeline" id="timeline"></ol>
+
+  <div class="actions">
+    <button class="btn-reset" id="resetBtn" type="button">Reset crawl</button>
+  </div>
+</div>
+
+<script>
+const STOPS = [
+  { name: "Posthouse", rule: "No first names — nicknames or made-up titles only." },
+  { name: "Botanic Inn", rule: "No swearing — keep it clean, or pay the forfeit." },
+  { name: "Parlour", rule: "Wrong-hand pub — drink only with your non-dominant hand." },
+  { name: "SU", rule: "No pointing — keep fingers tucked in when ordering or gesturing." },
+  { name: "Town Square", rule: "No phones — keep them out of sight, no scrolling or texting." },
+  { name: "Laverys", rule: "Accent pub — speak in a fake or different accent the whole time." },
+  { name: "Points", rule: "Stranger / selfie pub — chat with someone outside the group, or grab a selfie with a willing stranger." },
+  { name: "Spoons", rule: "Silent / whisper pub — no talking aloud, or whisper only." },
+  { name: "Christmas Markets", rule: "No toilet — hold it until the next stop." },
+  { name: "Kellys", rule: "Christmas song — sing a line or chorus from a festive tune." },
+  { name: "Duke of York", rule: "Order without naming — ask for drinks without saying the drink's name." },
+  { name: "Dirty Onion / Kremlin", rule: "Free-for-all finale — relax the rules and celebrate making it to 12.", bonus: true }
+];
+
+const STORAGE_KEY = "twelvePubs.v1";
+
+function load(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw) return JSON.parse(raw);
+  }catch(e){ /* corrupt or inaccessible storage, start fresh */ }
+  return { crewName: "", startedAt: null, checks: {} };
+}
+
+let state = load();
+
+function save(){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function formatTime(ts){
+  return new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
+function formatElapsed(ms){
+  const mins = Math.max(0, Math.floor(ms / 60000));
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  if(h <= 0) return `${m}m in`;
+  return `${h}h ${m}m in`;
+}
+
+function doneCount(){
+  return Object.keys(state.checks).length;
+}
+
+function nextIndex(){
+  return STOPS.findIndex((_, i) => !state.checks[i]);
+}
+
+function toggleCheck(i){
+  if(state.checks[i]){
+    delete state.checks[i];
+    if(doneCount() === 0) state.startedAt = null;
+  } else {
+    if(!state.startedAt) state.startedAt = Date.now();
+    state.checks[i] = Date.now();
+    if(i === STOPS.length - 1) launchConfetti();
+  }
+  save();
+  render();
+}
+
+function launchConfetti(){
+  const colors = ['#7A1B2A', '#1D6E56', '#96731E', '#F1E6CB'];
+  for(let n = 0; n < 60; n++){
+    const piece = document.createElement('div');
+    piece.className = 'confetti-piece';
+    piece.style.left = Math.random() * 100 + 'vw';
+    piece.style.background = colors[n % colors.length];
+    piece.style.animationDuration = (2.2 + Math.random() * 1.6) + 's';
+    piece.style.animationDelay = (Math.random() * 0.4) + 's';
+    document.body.appendChild(piece);
+    setTimeout(() => piece.remove(), 4500);
+  }
+}
+
+function render(){
+  document.getElementById('crewName').value = state.crewName || "";
+
+  const done = doneCount();
+  document.getElementById('progressCount').textContent = `${done} / ${STOPS.length} stops`;
+  document.getElementById('barFill').style.width = (done / STOPS.length * 100) + '%';
+
+  const elapsedEl = document.getElementById('progressElapsed');
+  if(state.startedAt){
+    elapsedEl.textContent = formatElapsed(Date.now() - state.startedAt);
+  } else {
+    elapsedEl.textContent = 'Not started';
+  }
+
+  const idx = nextIndex();
+  const bannerSlot = document.getElementById('bannerSlot');
+  if(idx === -1){
+    const crew = state.crewName ? state.crewName : 'the crew';
+    bannerSlot.innerHTML = `
+      <div class="finale-banner">
+        <div class="big">🎉 Made it to all 12, ${escapeHtml(crew)}!</div>
+        <div class="small">Merry Christmas — however the Kremlin left you.</div>
+      </div>`;
+  } else {
+    const stop = STOPS[idx];
+    bannerSlot.innerHTML = `
+      <div class="next-banner">
+        <div class="num">${idx + 1}</div>
+        <div>
+          <div class="label">Next stop</div>
+          <div class="name">${escapeHtml(stop.name)}</div>
+          <div class="rule">${escapeHtml(stop.rule)}</div>
+        </div>
+      </div>`;
+  }
+
+  const timeline = document.getElementById('timeline');
+  timeline.innerHTML = STOPS.map((stop, i) => {
+    const isDone = !!state.checks[i];
+    const isNext = !isDone && i === idx;
+    const classes = ['stop'];
+    if(isDone) classes.push('done');
+    if(isNext) classes.push('next');
+    const timeHtml = isDone ? `<div class="stop-time">Checked in ${formatTime(state.checks[i])}</div>` : '';
+    const bonusTag = stop.bonus ? '<span class="bonus-tag">Bonus</span>' : '';
+    return `
+      <li class="${classes.join(' ')}" data-index="${i}">
+        <div class="stop-num">${isDone ? '✓' : i + 1}</div>
+        <div class="stop-body">
+          <div class="stop-name">${escapeHtml(stop.name)} ${bonusTag}</div>
+          <div class="stop-rule">${escapeHtml(stop.rule)}</div>
+          ${timeHtml}
+        </div>
+      </li>`;
+  }).join('');
+}
+
+function escapeHtml(str){
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+document.getElementById('timeline').addEventListener('click', (e) => {
+  const li = e.target.closest('.stop');
+  if(!li) return;
+  toggleCheck(Number(li.dataset.index));
+});
+
+document.getElementById('crewName').addEventListener('input', (e) => {
+  state.crewName = e.target.value;
+  save();
+});
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  if(!confirm('Reset all check-ins and start time for a new crawl? The crew name stays.')) return;
+  state = { crewName: state.crewName, startedAt: null, checks: {} };
+  save();
+  render();
+});
+
+setInterval(() => {
+  if(state.startedAt) render();
+}, 30000);
+
+render();
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => { /* offline support unavailable */ });
+  });
+}
+</script>
+</body>
+</html>
