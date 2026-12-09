@@ -1,8 +1,8 @@
-name: Deploy Pages (MacroTracker + Personal Budget)
+name: Deploy Pages (MacroTracker + Personal Budget + 12 Pubs)
 
 on:
   push:
-    branches: [MacroTracker, PersonalBudget]
+    branches: [MacroTracker, PersonalBudget, 12Pubs]
   workflow_dispatch:
 
 permissions:
@@ -33,12 +33,19 @@ jobs:
           ref: PersonalBudget
           path: src-budget
 
+      - name: Checkout 12Pubs
+        uses: actions/checkout@v4
+        with:
+          ref: 12Pubs
+          path: src-pubs
+
       - name: Assemble site
         run: |
           set -e
-          mkdir -p _site/MacroTracker _site/PersonalBudget
+          mkdir -p _site/MacroTracker _site/PersonalBudget _site/12Pubs
           cp -r src-macro/MacroTracker/. _site/MacroTracker/
           cp -r src-budget/PersonalBudget/. _site/PersonalBudget/
+          cp -r src-pubs/12Pubs/. _site/12Pubs/
           cat > _site/index.html <<'EOF'
           <!DOCTYPE html>
           <html lang="en">
@@ -66,6 +73,10 @@ jobs:
               <a class="card" href="./PersonalBudget/">
                 <h2>Personal Budget</h2>
                 <p>Track income, expenses, and savings.</p>
+              </a>
+              <a class="card" href="./12Pubs/">
+                <h2>12 Pubs of Christmas</h2>
+                <p>Track the crew's Belfast crawl, stop by stop.</p>
               </a>
             </div>
           </body>
