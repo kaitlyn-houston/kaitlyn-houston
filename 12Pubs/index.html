@@ -342,7 +342,7 @@ function buildWheel(){
   const radius = (wheelEl.getBoundingClientRect().width || 300) * 0.36;
   wheelEl.innerHTML = FORFEITS.map((f, i) => {
     const angle = i * seg;
-    return `<span class="wheel-label" style="transform:rotate(${angle}deg) translateY(-${radius}px) rotate(${-angle}deg)">${escapeHtml(f)}</span>`;
+    return `<span class="wheel-label" style="transform:rotate(${angle}deg) translateY(-${radius}px)">${escapeHtml(f)}</span>`;
   }).join('');
 }
 
