@@ -160,23 +160,24 @@
   .action-btns{display:flex; gap:0.6rem; margin-bottom:1.3rem;}
   .action-btns > button{flex:1; min-width:0;}
 
-  .map-list{list-style:none; margin:0; padding:0; max-height:60vh; overflow-y:auto; text-align:left;}
-  .map-row{display:flex; align-items:center; gap:0.7rem; padding:0.55rem 0.2rem; border-bottom:1px solid var(--rule);}
-  .map-row:last-child{border-bottom:none;}
-  .map-num{
-    flex-shrink:0; width:1.8rem; height:1.8rem; border-radius:50%; background:var(--card);
-    border:2px solid var(--rule-strong); color:var(--ink-soft); font-family:'JetBrains Mono', monospace;
-    font-size:0.78rem; font-weight:600; display:flex; align-items:center; justify-content:center;
+  .trail-scroll{max-height:62vh; overflow-y:auto; overflow-x:hidden;}
+  .trail-wrap{position:relative; margin:0.5rem auto 0.2rem;}
+  .trail-svg{position:absolute; top:0; left:0; pointer-events:none;}
+  .trail-node{
+    position:absolute; transform:translate(-50%, -18px); display:flex; flex-direction:column;
+    align-items:center; width:118px; text-align:center; text-decoration:none;
   }
-  .map-row.done .map-num{background:var(--pine); border-color:var(--pine-deep); color:#fff;}
-  .map-name{flex:1; font-family:'Inter'; font-weight:600; font-size:0.88rem; color:var(--ink); min-width:0;}
-  .map-row.done .map-name{color:var(--ink-soft); text-decoration:line-through; text-decoration-color:var(--rule-strong);}
-  .map-link{
-    flex-shrink:0; font-family:'JetBrains Mono', monospace; font-size:0.68rem; font-weight:600;
-    color:var(--pine-deep); text-decoration:none; border:1px solid var(--pine); padding:0.3rem 0.55rem; border-radius:6px;
+  .trail-dot{
+    width:2.3rem; height:2.3rem; border-radius:50%; background:var(--card); border:2.5px solid var(--rule-strong);
+    color:var(--ink-soft); font-family:'JetBrains Mono', monospace; font-weight:600; font-size:0.85rem;
+    display:flex; align-items:center; justify-content:center; box-shadow:0 2px 5px rgba(0,0,0,0.15); flex-shrink:0;
   }
-  .map-link:active{background:var(--pine-soft);}
-  .map-locked{flex-shrink:0; font-family:'JetBrains Mono', monospace; font-size:0.62rem; color:var(--ink-soft); font-style:italic;}
+  .trail-node.done .trail-dot{background:var(--pine); border-color:var(--pine-deep); color:#fff;}
+  .trail-node.next .trail-dot{border-color:var(--holly); color:var(--holly);}
+  .trail-label{margin-top:0.3rem; font-family:'Inter'; font-weight:600; font-size:0.72rem; color:var(--ink); line-height:1.2;}
+  .trail-node.done .trail-label{color:var(--ink-soft); text-decoration:line-through; text-decoration-color:var(--rule-strong);}
+  .trail-sub{display:block; margin-top:0.15rem; font-family:'JetBrains Mono', monospace; font-size:0.6rem; color:var(--pine-deep);}
+  .trail-locked{display:block; margin-top:0.15rem; font-family:'JetBrains Mono', monospace; font-size:0.58rem; color:var(--ink-soft); font-style:italic;}
   .wheel-count{font-family:'JetBrains Mono', monospace; font-size:0.7rem; opacity:0.75; display:block; margin-top:0.2rem;}
 
   .wheel-modal{
@@ -292,7 +293,9 @@
     <button class="wheel-close" id="mapClose" type="button" aria-label="Close">✕</button>
     <h2>Crawl Map</h2>
     <div class="wheel-sub">Tap a stop to open directions.</div>
-    <ol class="map-list" id="mapList"></ol>
+    <div class="trail-scroll">
+      <div class="trail-wrap" id="mapTrail"></div>
+    </div>
   </div>
 </div>
 
@@ -446,28 +449,57 @@ function closeWheel(){
   document.getElementById('wheelModal').hidden = true;
 }
 
-function buildMapList(){
+function buildTrailMap(){
   const idx = nextIndex();
-  const listEl = document.getElementById('mapList');
-  listEl.innerHTML = STOPS.map((stop, i) => {
+  const n = STOPS.length;
+  const rowH = 78;
+  const topPad = 36;
+  const leftX = 68, rightX = 198;
+  const width = 266;
+  const height = topPad * 2 + (n - 1) * rowH;
+  const xAt = (i) => (i % 2 === 0 ? leftX : rightX);
+  const yAt = (i) => topPad + i * rowH;
+
+  let svgLines = '';
+  for(let i = 0; i < n - 1; i++){
+    const done = !!state.checks[i];
+    svgLines += `<line x1="${xAt(i)}" y1="${yAt(i)}" x2="${xAt(i + 1)}" y2="${yAt(i + 1)}" stroke="${done ? '#1D6E56' : '#B9B5A4'}" stroke-width="4" stroke-linecap="round" ${done ? '' : 'stroke-dasharray="7 7"'}/>`;
+  }
+
+  let nodesHtml = '';
+  for(let i = 0; i < n; i++){
+    const stop = STOPS[i];
     const isDone = !!state.checks[i];
     const isNext = !isDone && i === idx;
     const isHiddenBonus = stop.bonus && !isDone && !isNext;
+    const classes = ['trail-node'];
+    if(isDone) classes.push('done');
+    if(isNext) classes.push('next');
+    const dotContent = isDone ? '✓' : (isHiddenBonus ? '?' : i + 1);
     const nameHtml = isHiddenBonus ? '???' : escapeHtml(stop.name);
-    const linkHtml = isHiddenBonus
-      ? '<span class="map-locked">🔒 hidden</span>'
-      : `<a class="map-link" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(stop.name + ', Belfast')}" target="_blank" rel="noopener">Open</a>`;
-    return `
-      <li class="map-row ${isDone ? 'done' : ''}">
-        <div class="map-num">${isDone ? '✓' : i + 1}</div>
-        <div class="map-name">${nameHtml}</div>
-        ${linkHtml}
-      </li>`;
-  }).join('');
+    const extraHtml = isHiddenBonus
+      ? '<span class="trail-locked">🔒 hidden</span>'
+      : `<span class="trail-sub">Open ↗</span>`;
+    const tag = isHiddenBonus ? 'div' : 'a';
+    const hrefAttr = isHiddenBonus
+      ? ''
+      : `href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(stop.name + ', Belfast')}" target="_blank" rel="noopener"`;
+    nodesHtml += `
+      <${tag} class="${classes.join(' ')}" style="left:${xAt(i)}px; top:${yAt(i)}px;" ${hrefAttr}>
+        <div class="trail-dot">${dotContent}</div>
+        <div class="trail-label">${nameHtml}</div>
+        ${extraHtml}
+      </${tag}>`;
+  }
+
+  const container = document.getElementById('mapTrail');
+  container.style.width = width + 'px';
+  container.style.height = height + 'px';
+  container.innerHTML = `<svg class="trail-svg" width="${width}" height="${height}">${svgLines}</svg>${nodesHtml}`;
 }
 
 function openMap(){
-  buildMapList();
+  buildTrailMap();
   document.getElementById('mapModal').hidden = false;
 }
 
