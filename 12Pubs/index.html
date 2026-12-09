@@ -146,11 +146,37 @@
   }
 
   .wheel-btn{
-    display:block; width:100%; margin:0 0 1.3rem; font-family:'Inter'; font-weight:600; font-size:0.9rem;
+    display:block; width:100%; margin:0; font-family:'Inter'; font-weight:600; font-size:0.9rem;
     padding:0.75rem 1rem; border:1px solid var(--holly); background:var(--holly-soft); color:var(--holly-deep);
     border-radius:10px; cursor:pointer; text-align:center;
   }
   .wheel-btn:active{background:var(--holly); color:#fff;}
+  .map-btn{
+    display:block; width:100%; margin:0; font-family:'Inter'; font-weight:600; font-size:0.9rem;
+    padding:0.75rem 1rem; border:1px solid var(--pine); background:var(--pine-soft); color:var(--pine-deep);
+    border-radius:10px; cursor:pointer; text-align:center;
+  }
+  .map-btn:active{background:var(--pine); color:#fff;}
+  .action-btns{display:flex; gap:0.6rem; margin-bottom:1.3rem;}
+  .action-btns > button{flex:1; min-width:0;}
+
+  .map-list{list-style:none; margin:0; padding:0; max-height:60vh; overflow-y:auto; text-align:left;}
+  .map-row{display:flex; align-items:center; gap:0.7rem; padding:0.55rem 0.2rem; border-bottom:1px solid var(--rule);}
+  .map-row:last-child{border-bottom:none;}
+  .map-num{
+    flex-shrink:0; width:1.8rem; height:1.8rem; border-radius:50%; background:var(--card);
+    border:2px solid var(--rule-strong); color:var(--ink-soft); font-family:'JetBrains Mono', monospace;
+    font-size:0.78rem; font-weight:600; display:flex; align-items:center; justify-content:center;
+  }
+  .map-row.done .map-num{background:var(--pine); border-color:var(--pine-deep); color:#fff;}
+  .map-name{flex:1; font-family:'Inter'; font-weight:600; font-size:0.88rem; color:var(--ink); min-width:0;}
+  .map-row.done .map-name{color:var(--ink-soft); text-decoration:line-through; text-decoration-color:var(--rule-strong);}
+  .map-link{
+    flex-shrink:0; font-family:'JetBrains Mono', monospace; font-size:0.68rem; font-weight:600;
+    color:var(--pine-deep); text-decoration:none; border:1px solid var(--pine); padding:0.3rem 0.55rem; border-radius:6px;
+  }
+  .map-link:active{background:var(--pine-soft);}
+  .map-locked{flex-shrink:0; font-family:'JetBrains Mono', monospace; font-size:0.62rem; color:var(--ink-soft); font-style:italic;}
   .wheel-count{font-family:'JetBrains Mono', monospace; font-size:0.7rem; opacity:0.75; display:block; margin-top:0.2rem;}
 
   .wheel-modal{
@@ -231,10 +257,13 @@
 
   <div id="bannerSlot"></div>
 
-  <button class="wheel-btn" id="wheelBtn" type="button">
-    🎡 Broke a rule? Spin the wheel of forfeits
-    <span class="wheel-count" id="wheelCount"></span>
-  </button>
+  <div class="action-btns">
+    <button class="wheel-btn" id="wheelBtn" type="button">
+      🎡 Spin the wheel
+      <span class="wheel-count" id="wheelCount"></span>
+    </button>
+    <button class="map-btn" id="mapBtn" type="button">🗺️ Map</button>
+  </div>
 
   <ol class="timeline" id="timeline"></ol>
 
@@ -255,6 +284,15 @@
     </div>
     <button class="btn-spin" id="spinBtn" type="button">Spin</button>
     <div class="wheel-result" id="wheelResult"></div>
+  </div>
+</div>
+
+<div class="wheel-modal" id="mapModal" hidden>
+  <div class="wheel-modal-inner">
+    <button class="wheel-close" id="mapClose" type="button" aria-label="Close">✕</button>
+    <h2>Crawl Map</h2>
+    <div class="wheel-sub">Tap a stop to open directions.</div>
+    <ol class="map-list" id="mapList"></ol>
   </div>
 </div>
 
@@ -408,6 +446,35 @@ function closeWheel(){
   document.getElementById('wheelModal').hidden = true;
 }
 
+function buildMapList(){
+  const idx = nextIndex();
+  const listEl = document.getElementById('mapList');
+  listEl.innerHTML = STOPS.map((stop, i) => {
+    const isDone = !!state.checks[i];
+    const isNext = !isDone && i === idx;
+    const isHiddenBonus = stop.bonus && !isDone && !isNext;
+    const nameHtml = isHiddenBonus ? '???' : escapeHtml(stop.name);
+    const linkHtml = isHiddenBonus
+      ? '<span class="map-locked">🔒 hidden</span>'
+      : `<a class="map-link" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(stop.name + ', Belfast')}" target="_blank" rel="noopener">Open</a>`;
+    return `
+      <li class="map-row ${isDone ? 'done' : ''}">
+        <div class="map-num">${isDone ? '✓' : i + 1}</div>
+        <div class="map-name">${nameHtml}</div>
+        ${linkHtml}
+      </li>`;
+  }).join('');
+}
+
+function openMap(){
+  buildMapList();
+  document.getElementById('mapModal').hidden = false;
+}
+
+function closeMap(){
+  document.getElementById('mapModal').hidden = true;
+}
+
 function spinWheel(){
   if(wheelSpinning) return;
   wheelSpinning = true;
@@ -530,6 +597,11 @@ document.getElementById('wheelModal').addEventListener('click', (e) => {
   if(e.target.id === 'wheelModal') closeWheel();
 });
 document.getElementById('spinBtn').addEventListener('click', spinWheel);
+document.getElementById('mapBtn').addEventListener('click', openMap);
+document.getElementById('mapClose').addEventListener('click', closeMap);
+document.getElementById('mapModal').addEventListener('click', (e) => {
+  if(e.target.id === 'mapModal') closeMap();
+});
 document.getElementById('eggModal').addEventListener('click', closeEgg);
 
 setInterval(() => {
